@@ -8,6 +8,11 @@ Below the dark and light mode captured with Mica enabled:
 ![WinUI3Style gallery, light theme](docs/images/hero-gallery-light.png)
 ![WinUI3Style gallery, dark theme](docs/images/hero-gallery-dark.png)
 
+Real-time capture of stock Qt widgets driven by real mouse and keyboard
+input ([60 fps MP4](docs/images/winui3style-widgets-live.mp4); recipe in
+[tools/demo-video](tools/demo-video/README.md)).ng)
+![WinUI3Style gallery, dark theme](docs/images/hero-gallery-dark.png)
+
 > **Work in progress** Control parity is tracked in [docs/coverage.md](docs/coverage.md); see [tools/poc/README.md](tools/poc/README.md) for the portable Windows x64 gallery package.
 
 ## Usage
