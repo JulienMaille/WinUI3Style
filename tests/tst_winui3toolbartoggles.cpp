@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Checked toolbar-toggle contracts (issue #244): the checked surface maps
 // the NavigationView selected-item ramp verbatim and the selection is
-// carried by the rotated SelectionIndicator pill. Split into its own binary
-// per the 60 KB test-size ratchet; every pixelColor() assertion pairs with a
-// QCOMPARE token assertion on the same state.
+// carried by the rotated SelectionIndicator pill, compressed by the press
+// progress exactly like the combo popup's selection marker. Split into its
+// own binary per the 60 KB test-size ratchet; every pixelColor() assertion
+// pairs with a QCOMPARE token assertion on the same state.
 #include <winui3style/winui3style.h>
 
 #include "../src/lib/winui3frameproperties_p.h"
@@ -31,11 +32,7 @@ private slots:
     void toolbarToggleCheckedUsesQuietFillWithAccentPill();
 
 private:
-    QImage paintPanel(QToolButton *button, QStyle::State state) const;
-    QToolBar *toolbar = nullptr;
-    QToolButton *button = nullptr;
-    QColor surface;
-    WinUI3::Private::Tokens tokens;
+    QImage paintPanel(QToolButton *button, QStyle::State state, const QColor &surface) const;
     WinUI3::Style *style = nullptr;
 };
 
@@ -45,7 +42,8 @@ void WinUI3ToolbarTogglesTest::initTestCase()
     qApp->setStyle(style);
 }
 
-QImage WinUI3ToolbarTogglesTest::paintPanel(QToolButton *target, QStyle::State state) const
+QImage WinUI3ToolbarTogglesTest::paintPanel(QToolButton *target, QStyle::State state,
+                                            const QColor &surface) const
 {
     QStyleOptionToolButton option;
     option.initFrom(target);
@@ -71,30 +69,29 @@ void WinUI3ToolbarTogglesTest::toolbarToggleCheckedUsesQuietFillWithAccentPill()
     // selected-item surface verbatim (SubtleFill at rest, its tertiary ramp
     // while pointed, back to SubtleFill while pressed) and carries the
     // selection with the rotated SelectionIndicator pill, painted in the
-    // selection accent in every interaction state.
+    // selection accent in every interaction state and compressed by the
+    // press progress exactly like the combo popup's selection marker.
     QFETCH(int, themeMode);
     QVERIFY(style);
     style->setThemeMode(static_cast<WinUI3::ThemeMode>(themeMode));
 
-    if (!toolbar) {
-        toolbar = new QToolBar;
-        toolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        toolbar->setProperty(WinUI3::Style::SurfaceProperty, QStringLiteral("layer"));
-        QAction *action = toolbar->addAction(QStringLiteral("Toggle"));
-        action->setCheckable(true);
-        action->setChecked(true);
-        toolbar->show();
-        (void)QTest::qWaitForWindowExposed(toolbar);
-        button = qobject_cast<QToolButton *>(toolbar->widgetForAction(action));
-        QVERIFY(button);
-    }
-    // Re-resolve per row: setThemeMode() repolishes the toolbar, so the
-    // surface colour and the token ramp differ between Light and Dark.
-    surface = toolbar->palette().color(QPalette::Window);
-    tokens = WinUI3::Private::tokens(toolbar->palette());
+    // A fresh toolbar per row: the frame registry and interaction state of a
+    // shared toolbar would leak hover/press progress across themes.
+    QToolBar toolbar;
+    toolbar.setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    toolbar.setProperty(WinUI3::Style::SurfaceProperty, QStringLiteral("layer"));
+    QAction *action = toolbar.addAction(QStringLiteral("Toggle"));
+    action->setCheckable(true);
+    action->setChecked(true);
+    toolbar.show();
+    (void)QTest::qWaitForWindowExposed(&toolbar);
+    auto *button = qobject_cast<QToolButton *>(toolbar.widgetForAction(action));
+    QVERIFY(button);
 
+    const QColor surface = toolbar.palette().color(QPalette::Window);
+    const WinUI3::Private::Tokens tokens = WinUI3::Private::tokens(toolbar.palette());
     const QSize size = button->size();
-    const auto composite = [this](const QColor &overlay) {
+    const auto composite = [&surface](const QColor &overlay) {
         const qreal a = overlay.alphaF();
         return QColor(int(surface.red() * (1.0 - a) + overlay.red() * a),
                       int(surface.green() * (1.0 - a) + overlay.green() * a),
@@ -104,23 +101,22 @@ void WinUI3ToolbarTogglesTest::toolbarToggleCheckedUsesQuietFillWithAccentPill()
     const QPoint fillProbe(size.width() / 2, size.height() / 2);
     const QPoint pillProbe(size.width() / 2, size.height() - 3);
 
-    const QImage resting = paintPanel(button, QStyle::State_Enabled | QStyle::State_On);
+    const QImage resting = paintPanel(button, QStyle::State_Enabled | QStyle::State_On, surface);
     QVERIFY2(colorDistance(resting.pixelColor(fillProbe), composite(tokens.subtleHover)) <= 1,
              "a checked toolbar toggle must rest on the NavigationView selected fill");
     QCOMPARE(resting.pixelColor(pillProbe), tokens.selectionAccent);
 
     // The pill must be the selection carrier: an unchecked toolbar button
     // paints neither the quiet fill nor the pill.
-    QAction *action = toolbar->actions().constFirst();
     action->setChecked(false);
-    const QImage unchecked = paintPanel(button, QStyle::State_Enabled);
+    const QImage unchecked = paintPanel(button, QStyle::State_Enabled, surface);
     QCOMPARE(unchecked.pixelColor(fillProbe), surface);
     QCOMPARE(unchecked.pixelColor(pillProbe), surface);
     action->setChecked(true);
 
     setFrame(button, "_winui_hover_progress", 1.0);
-    const QImage hovered =
-            paintPanel(button, QStyle::State_Enabled | QStyle::State_On | QStyle::State_MouseOver);
+    const QImage hovered = paintPanel(
+            button, QStyle::State_Enabled | QStyle::State_On | QStyle::State_MouseOver, surface);
     QVERIFY2(colorDistance(hovered.pixelColor(fillProbe), composite(tokens.subtlePressed)) <= 1,
              "a pointed checked toolbar toggle must use the selected hover fill");
     QCOMPARE(hovered.pixelColor(pillProbe), tokens.selectionAccent);
@@ -128,12 +124,19 @@ void WinUI3ToolbarTogglesTest::toolbarToggleCheckedUsesQuietFillWithAccentPill()
     setFrame(button, "_winui_press_progress", 1.0);
     const QImage pressed = paintPanel(button,
                                       QStyle::State_Enabled | QStyle::State_On
-                                              | QStyle::State_Sunken | QStyle::State_MouseOver);
+                                              | QStyle::State_Sunken | QStyle::State_MouseOver,
+                                      surface);
     QVERIFY2(colorDistance(pressed.pixelColor(fillProbe), composite(tokens.subtleHover)) <= 1,
              "a pressed checked toolbar toggle must return to the selected rest surface");
     QCOMPARE(pressed.pixelColor(pillProbe), tokens.selectionAccent);
-    setFrame(button, "_winui_press_progress", 0.0);
-    setFrame(button, "_winui_hover_progress", 0.0);
+    // The pressed surface fill covers the whole button, so the compression
+    // reads through the flank probe: inside the resting pill's long axis but
+    // outside the 62.5% compressed one, rest shows the selection accent while
+    // held shows the quiet pressed fill instead of the pill.
+    const QPoint pillFlankProbe(size.width() / 2 + 10, size.height() - 3);
+    QCOMPARE(resting.pixelColor(pillFlankProbe), tokens.selectionAccent);
+    QVERIFY2(colorDistance(pressed.pixelColor(pillFlankProbe), composite(tokens.subtleHover)) <= 1,
+             "a held pill must compress away from its resting flank");
 }
 
 QTEST_MAIN(WinUI3ToolbarTogglesTest)

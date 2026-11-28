@@ -329,14 +329,18 @@ static bool drawButtonPanelPrimitive(QStyle::PrimitiveElement element, const QSt
     if (toolbarButton && (option->state & QStyle::State_On)) {
         // Issue #244: the SelectionIndicator of the mapped NavigationView
         // selected row, rotated for the horizontal command row. The pill is
-        // the selection carrier, so it stays the selection accent in every
-        // interaction state, exactly like the navigation delegate.
+        // the selection carrier, so it keeps the selection accent and
+        // compresses exactly like the combo popup's selection marker: the
+        // long axis shrinks to 62.5% with the animated press progress (the
+        // same 167 ms transition), staying centered, and a disabled toggle
+        // drops to the disabled accent like the marker does.
+        const qreal pillLength = ToolbarTogglePillWidth * (1.0 - 0.375 * press);
         QPainterPath pill;
-        pill.addRoundedRect(QRectF(surfaceRect.center().x() - ToolbarTogglePillWidth / 2.0,
-                                   surfaceRect.bottom() - ToolbarTogglePillHeight - 1.0,
-                                   ToolbarTogglePillWidth, ToolbarTogglePillHeight),
+        pill.addRoundedRect(QRectF(surfaceRect.center().x() - pillLength / 2.0,
+                                   surfaceRect.bottom() - ToolbarTogglePillHeight - 1.0, pillLength,
+                                   ToolbarTogglePillHeight),
                             ToolbarTogglePillRadius, ToolbarTogglePillRadius);
-        painter->fillPath(pill, t.selectionAccent);
+        painter->fillPath(pill, enabled ? t.selectionAccent : t.accentFillDisabled);
     }
     return true;
 }
