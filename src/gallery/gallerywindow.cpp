@@ -40,6 +40,7 @@
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QTimer>
+#include <QToolBar>
 #include <QToolBox>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
@@ -405,6 +406,107 @@ void GalleryWindow::configureGallery()
     splitMenu->addAction(tr("Run normally"));
     splitMenu->addAction(tr("Run with options"));
     ui->splitToolButton->setMenu(splitMenu);
+    // Phantom-style QA fixtures: style/font selection and a global disable
+    // switch, added to the gallery without changing the default capture.
+    for (const QString &key : QStyleFactory::keys())
+        ui->styleCombo->addItem(key);
+    connect(ui->styleCombo, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
+        const QString key = ui->styleCombo->itemText(index);
+        setComparisonStyle(key == QStringLiteral("WinUI 3") ? QStringLiteral("winui3") : key);
+    });
+    const QFont defaultFont = QApplication::font();
+    connect(ui->fontCombo, QOverload<int>::of(&QComboBox::activated), this,
+            [this, defaultFont](int index) {
+                QFont font = defaultFont;
+                if (index == 1) {
+                    font.setFamily(QStringLiteral("MS Shell Dlg 2"));
+                    font.setPointSizeF(8.25);
+                } else if (index == 2) {
+                    font.setFamily(QStringLiteral("Segoe UI"));
+                    font.setPointSize(9);
+                }
+                QApplication::setFont(font);
+            });
+    connect(ui->disableWidgetsCheck, &QCheckBox::toggled, ui->pages,
+            [this](bool checked) { ui->pages->setEnabled(!checked); });
+
+    // Tool-button variant matrix, both standalone and inside a QToolBar.
+    ui->variantIconOnly->setIcon(icon(QStyle::SP_FileIcon));
+    ui->variantTextUnder->setIcon(icon(QStyle::SP_DirIcon));
+    ui->variantAutoRaise->setIcon(icon(QStyle::SP_DesktopIcon));
+    auto *instantMenu = new QMenu(ui->variantInstantPopup);
+    instantMenu->addAction(tr("Instant one"));
+    instantMenu->addAction(tr("Instant two"));
+    ui->variantInstantPopup->setMenu(instantMenu);
+    ui->variantInstantPopup->setIcon(icon(QStyle::SP_DirOpenIcon));
+
+    auto *toolVariants = new QToolBar(this);
+    toolVariants->setObjectName(QStringLiteral("toolButtonVariantsToolbar"));
+    toolVariants->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    auto *textOnly = new QToolButton(toolVariants);
+    textOnly->setText(tr("Text only"));
+    toolVariants->addWidget(textOnly);
+    auto *iconOnly = new QToolButton(toolVariants);
+    iconOnly->setIcon(icon(QStyle::SP_FileIcon));
+    iconOnly->setToolTip(tr("Icon only"));
+    toolVariants->addWidget(iconOnly);
+    auto *underIcon = new QToolButton(toolVariants);
+    underIcon->setText(tr("Under icon"));
+    underIcon->setIcon(icon(QStyle::SP_DirIcon));
+    underIcon->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    toolVariants->addWidget(underIcon);
+    auto *checkedTool = new QToolButton(toolVariants);
+    checkedTool->setText(tr("Checked"));
+    checkedTool->setCheckable(true);
+    checkedTool->setChecked(true);
+    toolVariants->addWidget(checkedTool);
+    auto *popupTool = new QToolButton(toolVariants);
+    popupTool->setText(tr("Menu popup"));
+    popupTool->setIcon(icon(QStyle::SP_DirOpenIcon));
+    auto *popupMenu = new QMenu(popupTool);
+    popupMenu->addAction(tr("Run normally"));
+    popupMenu->addAction(tr("Run with options"));
+    popupTool->setMenu(popupMenu);
+    popupTool->setPopupMode(QToolButton::MenuButtonPopup);
+    toolVariants->addWidget(popupTool);
+    auto *instantTool = new QToolButton(toolVariants);
+    instantTool->setText(tr("Instant popup"));
+    instantTool->setIcon(icon(QStyle::SP_TitleBarMenuButton));
+    auto *instantToolMenu = new QMenu(instantTool);
+    instantToolMenu->addAction(tr("Immediate one"));
+    instantToolMenu->addAction(tr("Immediate two"));
+    instantTool->setMenu(instantToolMenu);
+    instantTool->setPopupMode(QToolButton::InstantPopup);
+    toolVariants->addWidget(instantTool);
+    ui->toolVariantsToolbarHolder->addWidget(toolVariants);
+
+    connect(ui->extendSelectionCheck, &QCheckBox::toggled, this, [this](bool checked) {
+        const QAbstractItemView::SelectionMode mode =
+                checked ? QAbstractItemView::ExtendedSelection : QAbstractItemView::SingleSelection;
+        ui->treeViewTab->setSelectionMode(mode);
+        ui->plainTreeViewTab->setSelectionMode(mode);
+    });
+    connect(ui->allColumnsFocusCheck, &QCheckBox::toggled, this, [this](bool checked) {
+        ui->treeViewTab->setAllColumnsShowFocus(checked);
+        ui->plainTreeViewTab->setAllColumnsShowFocus(checked);
+    });
+    const QAbstractItemView::SelectionMode initialMode = ui->extendSelectionCheck->isChecked()
+            ? QAbstractItemView::ExtendedSelection
+            : QAbstractItemView::SingleSelection;
+    ui->treeViewTab->setSelectionMode(initialMode);
+    ui->plainTreeViewTab->setSelectionMode(initialMode);
+    ui->treeViewTab->setAllColumnsShowFocus(ui->allColumnsFocusCheck->isChecked());
+    ui->plainTreeViewTab->setAllColumnsShowFocus(ui->allColumnsFocusCheck->isChecked());
+
+    if (!qEnvironmentVariableIsSet("WINUI3STYLE_DISABLE_ANIMATIONS")) {
+        auto *progressTimer = new QTimer(this);
+        progressTimer->setInterval(400);
+        connect(progressTimer, &QTimer::timeout, ui->animatedProgressBar, [this] {
+            const int value = ui->animatedProgressBar->value() + 1;
+            ui->animatedProgressBar->setValue(value > 100 ? 0 : value);
+        });
+        progressTimer->start();
+    }
     ui->statusBar->showMessage(tr("Ready (QSizeGrip enabled)"));
     // Real hover targets for the WinUI ToolTip surface: the coverage evidence
     // needs a live tooltip in the product demo, not only a synthetic probe.
