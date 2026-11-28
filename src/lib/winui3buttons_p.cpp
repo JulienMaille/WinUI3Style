@@ -237,14 +237,26 @@ static bool drawButtonPanelPrimitive(QStyle::PrimitiveElement element, const QSt
                || (element == QStyle::PE_PanelButtonTool && widget
                    && (toolbarButton || textHelper))) {
         if (option->state & QStyle::State_On) {
-            // Command-bar toggle buttons retain a quiet selected surface,
-            // but PointerOver/Pressed remain distinct visual states.  The
-            // previous late assignment erased both interaction states.
-            const QColor checked = mix(t.subtleHover, t.accentFill, 0.14);
-            const QColor checkedHover = mix(t.subtleHover, t.accentFillHover, 0.14);
-            const QColor checkedPressed = mix(t.subtlePressed, t.accentFillPressed, 0.14);
-            fill = mix(checked, checkedHover, hover);
-            fill = mix(fill, checkedPressed, press);
+            if (toolbarButton) {
+                // Issue #244: the toolbar toggle reuses the NavigationView
+                // selected-item surface verbatim (SubtleFill at rest, its
+                // tertiary ramp while pointed) and carries the selection with
+                // the accent pill painted below; WinUI's light SubtleFill is
+                // deliberately faint, exactly as selected navigation rows are.
+                fill = t.subtleHover;
+                if (hover > 0.0)
+                    fill = mix(fill, t.subtlePressed, 1.0 - press);
+                fill = mix(fill, t.subtleHover, press);
+            } else {
+                // Command-bar toggle buttons retain a quiet selected surface,
+                // but PointerOver/Pressed remain distinct visual states.  The
+                // previous late assignment erased both interaction states.
+                const QColor checked = mix(t.subtleHover, t.accentFill, 0.14);
+                const QColor checkedHover = mix(t.subtleHover, t.accentFillHover, 0.14);
+                const QColor checkedPressed = mix(t.subtlePressed, t.accentFillPressed, 0.14);
+                fill = mix(checked, checkedHover, hover);
+                fill = mix(fill, checkedPressed, press);
+            }
         } else {
             fill = Qt::transparent;
             fill = mix(fill, t.subtleHover, hover);
@@ -313,6 +325,18 @@ static bool drawButtonPanelPrimitive(QStyle::PrimitiveElement element, const QSt
                       cacheable);
     } else {
         buttonSurface(painter, surfaceRect.toRect(), fill, t.stroke, t.strokeSecondary, cacheable);
+    }
+    if (toolbarButton && (option->state & QStyle::State_On)) {
+        // Issue #244: the SelectionIndicator of the mapped NavigationView
+        // selected row, rotated for the horizontal command row. The pill is
+        // the selection carrier, so it stays the selection accent in every
+        // interaction state, exactly like the navigation delegate.
+        QPainterPath pill;
+        pill.addRoundedRect(QRectF(surfaceRect.center().x() - ToolbarTogglePillWidth / 2.0,
+                                   surfaceRect.bottom() - ToolbarTogglePillHeight - 1.0,
+                                   ToolbarTogglePillWidth, ToolbarTogglePillHeight),
+                            ToolbarTogglePillRadius, ToolbarTogglePillRadius);
+        painter->fillPath(pill, t.selectionAccent);
     }
     return true;
 }
