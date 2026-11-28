@@ -416,7 +416,7 @@ void GalleryWindow::configureGallery()
     });
     const QFont defaultFont = QApplication::font();
     connect(ui->fontCombo, QOverload<int>::of(&QComboBox::activated), this,
-            [this, defaultFont](int index) {
+            [defaultFont](int index) {
                 QFont font = defaultFont;
                 if (index == 1) {
                     font.setFamily(QStringLiteral("MS Shell Dlg 2"));
