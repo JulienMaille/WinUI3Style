@@ -4,6 +4,8 @@
 #include "gallerywindow.h"
 #include "../src/lib/winui3tokens_p.h"
 
+#include <QAbstractItemView>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFrame>
 #include <QHeaderView>
@@ -12,8 +14,11 @@
 #include <QSpinBox>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QProgressBar>
 #include <QScrollBar>
 #include <QStackedWidget>
+#include <QToolBar>
+#include <QToolButton>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QTreeWidget>
@@ -32,6 +37,7 @@ private slots:
     void galleryTreeRowHighlight_data();
     void galleryTreeRowHighlight();
     void galleryDensityPanelsExposeVerticalNumberBoxes();
+    void galleryPhantomFixtures();
 };
 
 void WinUI3GalleryDensityTest::initTestCase()
@@ -275,6 +281,48 @@ void WinUI3GalleryDensityTest::galleryDensityPanelsExposeVerticalNumberBoxes()
                  prefix == QStringLiteral("standard") ? QStringLiteral("standard")
                                                       : QStringLiteral("compact"));
     }
+}
+
+void WinUI3GalleryDensityTest::galleryPhantomFixtures()
+{
+    GalleryWindow gallery;
+    auto *styleCombo = gallery.findChild<QComboBox *>(QStringLiteral("styleCombo"));
+    auto *fontCombo = gallery.findChild<QComboBox *>(QStringLiteral("fontCombo"));
+    auto *disable = gallery.findChild<QCheckBox *>(QStringLiteral("disableWidgetsCheck"));
+    auto *pages = gallery.findChild<QStackedWidget *>(QStringLiteral("pages"));
+    QVERIFY(styleCombo && fontCombo && disable && pages);
+    QVERIFY(styleCombo->count() >= 2);
+    QCOMPARE(fontCombo->count(), 3);
+
+    auto *toolbar = gallery.findChild<QToolBar *>(QStringLiteral("toolButtonVariantsToolbar"));
+    QVERIFY(toolbar);
+    QVERIFY(toolbar->findChildren<QToolButton *>().size() >= 6);
+    auto *autoRaise = gallery.findChild<QToolButton *>(QStringLiteral("variantAutoRaise"));
+    auto *underIcon = gallery.findChild<QToolButton *>(QStringLiteral("variantTextUnder"));
+    auto *instant = gallery.findChild<QToolButton *>(QStringLiteral("variantInstantPopup"));
+    auto *checked = gallery.findChild<QToolButton *>(QStringLiteral("variantChecked"));
+    QVERIFY(autoRaise && underIcon && instant && checked);
+    QVERIFY(autoRaise->autoRaise());
+    QCOMPARE(underIcon->toolButtonStyle(), Qt::ToolButtonTextUnderIcon);
+    QCOMPARE(instant->popupMode(), QToolButton::InstantPopup);
+    QVERIFY(checked->isChecked());
+
+    auto *tree = gallery.findChild<QTreeWidget *>(QStringLiteral("treeViewTab"));
+    auto *plainTree = gallery.findChild<QTreeWidget *>(QStringLiteral("plainTreeViewTab"));
+    auto *extend = gallery.findChild<QCheckBox *>(QStringLiteral("extendSelectionCheck"));
+    auto *allFocus = gallery.findChild<QCheckBox *>(QStringLiteral("allColumnsFocusCheck"));
+    QVERIFY(tree && plainTree && extend && allFocus);
+    QCOMPARE(tree->selectionMode(), QAbstractItemView::ExtendedSelection);
+    extend->setChecked(false);
+    QCOMPARE(tree->selectionMode(), QAbstractItemView::SingleSelection);
+    QCOMPARE(plainTree->selectionMode(), QAbstractItemView::SingleSelection);
+    allFocus->setChecked(true);
+    QVERIFY(tree->allColumnsShowFocus());
+    QVERIFY(plainTree->allColumnsShowFocus());
+
+    QVERIFY(gallery.findChild<QProgressBar *>(QStringLiteral("animatedProgressBar")));
+    disable->setChecked(true);
+    QVERIFY(!pages->isEnabled());
 }
 
 QTEST_MAIN(WinUI3GalleryDensityTest)
