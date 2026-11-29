@@ -33,7 +33,7 @@ private slots:
     void lineEditKeepsAsymmetricContents();
     void comboLabelUsesWinuiVerticalPadding();
     void menuItemLabelUsesWinuiVerticalPadding();
-    void toolButtonBesideIconUsesAppBarButtonInset();
+    void toolButtonBesideIconStaysCentered();
     void toolButtonUnderIconStackIsCentered();
 };
 
@@ -198,15 +198,13 @@ void WinUI3TextVerticalTest::menuItemLabelUsesWinuiVerticalPadding()
     QCOMPARE(styledTop, symmetricTop - WinUI3::Private::WinuiVerticalContentCenterOffset);
 }
 
-void WinUI3TextVerticalTest::toolButtonBesideIconUsesAppBarButtonInset()
+void WinUI3TextVerticalTest::toolButtonBesideIconStaysCentered()
 {
-    // Issue #263. AppBarButton_themeresources.xaml (9f89c2da) pins the
-    // label-on-right margins to 8,16,12,10 and the viewbox to 12,16,0,10:
-    // both icon and label sit below the geometric centre. The token pair and
-    // the rendered label ink are asserted together.
-    QCOMPARE(WinUI3::Private::AppBarButtonLabelTopInset, 16);
-    QCOMPARE(WinUI3::Private::AppBarButtonLabelBottomInset, 10);
-    QCOMPARE(WinUI3::Private::AppBarButtonContentVerticalOffset, 3);
+    // Issue #263. The pinned AppBarButton label-on-right margins belong to
+    // a 56 px CommandBar button and do not transfer to a short toolbar
+    // button: applying their 16/10 asymmetry pushed "Instant popup" too
+    // low. The beside-icon label stays vertically centred; only the
+    // stacked under-icon layout changes.
     auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
     QVERIFY(style);
 
@@ -244,7 +242,7 @@ void WinUI3TextVerticalTest::toolButtonBesideIconUsesAppBarButtonInset()
     const QRect symmetric(textLeft, content.top(), textWidth, content.height());
     const int symmetricTop = referenceInkRow(symmetric, option.font, option.text, 160, 32);
     QVERIFY2(symmetricTop >= 0, "the symmetric label reference painted no ink");
-    QCOMPARE(styledTop, symmetricTop + WinUI3::Private::AppBarButtonContentVerticalOffset);
+    QCOMPARE(styledTop, symmetricTop);
 }
 
 void WinUI3TextVerticalTest::toolButtonUnderIconStackIsCentered()

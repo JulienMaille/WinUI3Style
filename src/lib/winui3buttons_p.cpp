@@ -905,22 +905,21 @@ static bool drawToolButtonLabelControl(const Style *style, const QStyleOption *o
             const qreal total = iconSize.width() + 6.0 + textWidth;
             const qreal logicalStart =
                     content.left() + qMax<qreal>(0.0, (content.width() - total) / 2.0);
-            // AppBarButton's label-on-right margins pin 16 top / 10 bottom,
-            // so the icon and label sit below the geometric centre. A plain
-            // Qt vertical centring leaves the top padding too small (#263).
-            const QPointF inset(0.0, AppBarButtonContentVerticalOffset);
+            // A toolbar tool button is not a 56 px CommandBar AppBarButton:
+            // the pinned 16/10 label-on-right margins do not transfer to its
+            // short content box (issue #263). Keep the icon and label
+            // vertically centred; only the stacked TextUnderIcon layout
+            // needed a geometry change.
             const QRectF iconRect =
                     visualRectF(tool->direction, content,
                                 QRectF(logicalStart, content.center().y() - iconSize.height() / 2.0,
-                                       iconSize.width(), iconSize.height())
-                                        .translated(inset));
+                                       iconSize.width(), iconSize.height()));
             paintThemedIcon(painter, tool->icon, iconRect, Qt::AlignCenter, textColor,
                             enabled ? QIcon::Normal : QIcon::Disabled,
                             tool->state & QStyle::State_On ? QIcon::On : QIcon::Off);
             const QRectF textRect = visualRectF(tool->direction, content,
                                                 QRectF(logicalStart + iconSize.width() + 6.0,
-                                                       content.top(), textWidth, content.height())
-                                                        .translated(inset));
+                                                       content.top(), textWidth, content.height()));
             paintGrayscaleText(painter, textRect.toRect(), Qt::AlignCenter | Qt::TextShowMnemonic,
                                tool->font, textColor, tool->text);
         } else if (buttonStyle == Qt::ToolButtonTextUnderIcon && textWidth > 0) {
