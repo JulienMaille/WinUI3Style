@@ -325,15 +325,21 @@ void prepareTooltipLabel(QLabel *label)
 
 } // namespace
 
+bool checkedToolbarToggle(const QWidget *widget)
+{
+    const auto *tool = qobject_cast<const QToolButton *>(widget);
+    return tool && tool->isChecked() && qobject_cast<const QToolBar *>(tool->parentWidget());
+}
+
 int interactionDuration(const QWidget *widget, InteractionMotion motion, bool active)
 {
     if (comboPopupItemView(widget))
         return 167;
     // Re-clicking an already selected toolbar toggle compresses the
     // SelectionIndicator pill; use the same duration as reselecting a combo
-    // popup item so the two mapped selection motions agree.
-    if (const auto *tool = qobject_cast<const QToolButton *>(widget);
-        tool && tool->isChecked() && qobject_cast<const QToolBar *>(tool->parentWidget()))
+    // popup item so the two mapped selection motions agree. This is a press
+    // timing only: hover keeps the ordinary brush transition.
+    if (motion == InteractionMotion::Press && checkedToolbarToggle(widget))
         return 167;
     // TextBox and NumberBox switch their common visual states through setters;
     // their templates define no timed transition. The TextBox helper button is
@@ -802,7 +808,8 @@ bool StyleInteractionController::handleMouseRelease(QWidget *widget, QEvent *eve
         }
     }
     if (buttonPressPulse(widget))
-        m_callbacks.releaseButtonPress(widget);
+        m_callbacks.releaseButtonPress(
+                widget, checkedToolbarToggle(widget) ? FastDuration : FasterDuration);
     else
         m_callbacks.animate(widget, pressProperty, 0.0,
                             interactionDuration(widget, InteractionMotion::Press, false));

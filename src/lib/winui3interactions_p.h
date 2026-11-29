@@ -47,6 +47,7 @@ enum class InteractionMotion { Hover, Press, Focus };
 
 // Exposed for the toolbar-toggle timing contract: the checked toolbar toggle
 // shares the combo-popup item reselect duration.
+WINUI3STYLE_EXPORT bool checkedToolbarToggle(const QWidget *widget);
 WINUI3STYLE_EXPORT int interactionDuration(const QWidget *widget, InteractionMotion motion,
                                            bool active);
 
@@ -57,7 +58,7 @@ struct StyleInteractionCallbacks
 {
     std::function<void(QWidget *, const char *, qreal, int)> animate;
     std::function<void(QWidget *)> beginButtonPress;
-    std::function<void(QWidget *)> releaseButtonPress;
+    std::function<void(QWidget *, int)> releaseButtonPress;
     std::function<void(QWidget *)> cancelButtonPress;
     std::function<void(QWidget *)> stopAnimations;
     std::function<void(QWidget *)> clearPointerInteraction;

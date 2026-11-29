@@ -1010,7 +1010,9 @@ public:
         callbacks.animate = [this](QWidget *widget, const char *property, qreal target,
                                    int duration) { animate(widget, property, target, duration); };
         callbacks.beginButtonPress = [this](QWidget *widget) { beginButtonPress(widget); };
-        callbacks.releaseButtonPress = [this](QWidget *widget) { releaseButtonPress(widget); };
+        callbacks.releaseButtonPress = [this](QWidget *widget, int duration) {
+            releaseButtonPress(widget, duration);
+        };
         callbacks.cancelButtonPress = [this](QWidget *widget) { cancelButtonPress(widget); };
         callbacks.stopAnimations = [this](QWidget *widget) { stopAnimations(widget); };
         callbacks.clearPointerInteraction = [this](QWidget *widget) {
@@ -1452,7 +1454,7 @@ public:
         animate(widget, pressProperty, 1.0, 0);
     }
 
-    void releaseButtonPress(QWidget *widget)
+    void releaseButtonPress(QWidget *widget, int duration)
     {
         if (!widget)
             return;
@@ -1463,7 +1465,7 @@ public:
                                     QVariant::fromValue(generation));
         framePropertyRegistry().set(widget, buttonPressReleasePendingProperty, true);
         const QPointer<QWidget> guardedWidget(widget);
-        QTimer::singleShot(16, q, [this, guardedWidget, generation] {
+        QTimer::singleShot(16, q, [this, guardedWidget, generation, duration] {
             if (!guardedWidget
                 || framePropertyRegistry()
                                 .value(guardedWidget, buttonPressGenerationProperty)
@@ -1475,7 +1477,7 @@ public:
                 return;
             }
             framePropertyRegistry().set(guardedWidget, buttonPressReleasePendingProperty, false);
-            animate(guardedWidget, pressProperty, 0.0, Private::FasterDuration);
+            animate(guardedWidget, pressProperty, 0.0, duration);
         });
     }
 
