@@ -362,8 +362,22 @@ void WinUI3MicaCardTest::menuSampleInCardKeepsCardFillOverComposited()
                 style->drawPrimitive(QStyle::PE_PanelLineEdit, &passwordOption, &painter, password);
             }
             const QColor editorFill = WinUI3::Private::tokens(password->palette()).control;
+            QVERIFY(editorFill.isValid());
+            // Issue #256: the line edit now rebuilds the card veil before
+            // laying TextControlBackground, exactly like CC_ComboBox and
+            // CC_SpinBox, so its backing-store alpha is the card tone's
+            // rather than the bare translucent fill's. The visible result
+            // is the same one brush over the same card surface.
+            QCOMPARE(WinUI3::Private::cardRefillToneFor(password, true), cardTone);
+            // Issue #256: the veil is rebuilt first, then
+            // TextControlBackground composites over it - the same recipe as
+            // CC_SpinBox and CC_ComboBox in this card. Derive the expected
+            // alpha from the two pinned token alphas (Light 179 over 128 ->
+            // 217; Dark 15 over 128 -> 135) instead of hard-coding it.
+            const qreal expectedAlpha =
+                    editorFill.alphaF() + cardTone.alphaF() * (1.0 - editorFill.alphaF());
             QCOMPARE(passwordFrame.pixelColor(passwordFrame.rect().center()).alpha(),
-                     editorFill.alpha());
+                     qRound(255.0 * expectedAlpha));
             QImage grab(window.size(), QImage::Format_ARGB32_Premultiplied);
             grab.fill(Qt::transparent);
             window.render(&grab);
