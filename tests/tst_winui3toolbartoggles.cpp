@@ -35,6 +35,7 @@ private slots:
     void toolbarToggleCheckedUsesQuietFillWithAccentPill_data();
     void toolbarToggleCheckedUsesQuietFillWithAccentPill();
     void toolbarToggleReselectUsesComboPopupDuration();
+    void toolbarTogglePillHasThreeCrispRows();
     void toolbarToggleReleaseUsesComboPopupDuration();
     void toolbarToggleReleaseHonorsMotionEffectsOff();
 
@@ -149,7 +150,22 @@ void WinUI3ToolbarTogglesTest::toolbarToggleCheckedUsesQuietFillWithAccentPill()
     // held shows the quiet pressed fill instead of the pill.
     // The 16 px marker leaves a 3 px flank between the resting and the
     // 62.5%-compressed half-length; probe that flank, not the rounded end.
-    const QPoint pillFlankProbe(size.width() / 2 + 6, size.height() - 3);
+    // Derive the row from the raster: the marker is now snapped to whole
+    // device pixels, so its bottom row is one pixel higher than the old
+    // device-centred placement.
+    int pillRow = -1;
+    for (int y = size.height() - 1; y >= 0; --y) {
+        if (resting.pixelColor(QPoint(size.width() / 2, y)) == tokens.selectionAccent) {
+            pillRow = y;
+            break;
+        }
+    }
+    QVERIFY(pillRow >= 0);
+    int flankX = size.width() / 2;
+    while (flankX + 1 < size.width()
+           && resting.pixelColor(QPoint(flankX + 1, pillRow)) == tokens.selectionAccent)
+        ++flankX;
+    const QPoint pillFlankProbe(flankX, pillRow);
     QCOMPARE(resting.pixelColor(pillFlankProbe), tokens.selectionAccent);
     QVERIFY2(colorDistance(pressed.pixelColor(pillFlankProbe), composite(tokens.subtleHover)) <= 1,
              "a held pill must compress away from its resting flank");
@@ -173,6 +189,58 @@ void WinUI3ToolbarTogglesTest::toolbarToggleReselectUsesComboPopupDuration()
     QCOMPARE(WinUI3::Private::interactionDuration(button, WinUI3::Private::InteractionMotion::Press,
                                                   true),
              83);
+}
+
+void WinUI3ToolbarTogglesTest::toolbarTogglePillHasThreeCrispRows()
+{
+    QToolBar toolbar;
+    QAction *action = toolbar.addAction(QStringLiteral("Toggle"));
+    action->setCheckable(true);
+    action->setChecked(true);
+    toolbar.show();
+    (void)QTest::qWaitForWindowExposed(&toolbar);
+    auto *button = qobject_cast<QToolButton *>(toolbar.widgetForAction(action));
+    QVERIFY(button);
+
+    const QColor surface = toolbar.palette().color(QPalette::Window);
+    const WinUI3::Private::Tokens tokens = WinUI3::Private::tokens(toolbar.palette());
+    const QImage resting = paintPanel(button, QStyle::State_Enabled | QStyle::State_On, surface);
+    const auto nearerAccent = [&](const QColor &c) {
+        return colorDistance(c, tokens.selectionAccent) < colorDistance(c, surface);
+    };
+
+    // The popup marker is a 3 px capsule rasterized on whole device pixels:
+    // three fully covered rows, a fully covered middle span on each, and a
+    // soft 1.5 px cap at both long-axis ends. The old device-pixel-centred
+    // placement smeared those three rows into four half-covered ones.
+    const int cx = resting.width() / 2;
+    int top = -1;
+    for (int y = 0; y < resting.height(); ++y) {
+        if (nearerAccent(resting.pixelColor(cx, y))) {
+            top = y;
+            break;
+        }
+    }
+    QVERIFY(top >= 0);
+    for (int row = top; row < top + 3; ++row)
+        QCOMPARE(resting.pixelColor(cx, row), tokens.selectionAccent);
+    QVERIFY(top == 0 || resting.pixelColor(cx, top - 1) != tokens.selectionAccent);
+    QVERIFY(resting.pixelColor(cx, top + 3) != tokens.selectionAccent);
+    if (top > 0)
+        QVERIFY(!nearerAccent(resting.pixelColor(cx, top - 1)));
+    QVERIFY(!nearerAccent(resting.pixelColor(cx, top + 3)));
+
+    int firstInk = -1;
+    for (int x = 0; x < resting.width(); ++x) {
+        if (nearerAccent(resting.pixelColor(x, top + 1))) {
+            firstInk = x;
+            break;
+        }
+    }
+    QVERIFY(firstInk >= 0);
+    const QColor cap = resting.pixelColor(firstInk, top + 1);
+    QVERIFY2(cap != surface && cap != tokens.selectionAccent,
+             "the long-axis end must be the antialiased cap, not a square edge");
 }
 
 void WinUI3ToolbarTogglesTest::toolbarToggleReleaseUsesComboPopupDuration()
