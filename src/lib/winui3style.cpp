@@ -1009,7 +1009,9 @@ public:
         Private::StyleInteractionCallbacks callbacks;
         callbacks.animate = [this](QWidget *widget, const char *property, qreal target,
                                    int duration) { animate(widget, property, target, duration); };
-        callbacks.beginButtonPress = [this](QWidget *widget) { beginButtonPress(widget); };
+        callbacks.beginButtonPress = [this](QWidget *widget, int duration) {
+            beginButtonPress(widget, duration);
+        };
         callbacks.releaseButtonPress = [this](QWidget *widget, int duration) {
             releaseButtonPress(widget, duration);
         };
@@ -1438,7 +1440,7 @@ public:
 
     void stopAnimations(QWidget *widget) { animationDriver.stop(widget); }
 
-    void beginButtonPress(QWidget *widget)
+    void beginButtonPress(QWidget *widget, int duration)
     {
         if (!widget)
             return;
@@ -1448,10 +1450,12 @@ public:
         framePropertyRegistry().set(widget, buttonPressGenerationProperty,
                                     QVariant::fromValue(generation));
         framePropertyRegistry().set(widget, buttonPressReleasePendingProperty, false);
-        // A synchronous pressed frame is intentional. It makes a very fast
+        // A synchronous pressed frame is the default: it makes a very fast
         // click observable and also cancels a release animation already in
-        // flight before the next press starts.
-        animate(widget, pressProperty, 1.0, 0);
+        // flight. Issue #256: an already checked toolbar toggle maps to the
+        // combo-popup reselect motion instead, ramping the selection marker
+        // over 167 ms on both press and release.
+        animate(widget, pressProperty, 1.0, duration);
     }
 
     void releaseButtonPress(QWidget *widget, int duration)

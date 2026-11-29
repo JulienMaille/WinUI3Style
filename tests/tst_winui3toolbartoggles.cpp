@@ -36,6 +36,7 @@ private slots:
     void toolbarToggleCheckedUsesQuietFillWithAccentPill();
     void toolbarToggleReselectUsesComboPopupDuration();
     void toolbarTogglePillHasThreeCrispRows();
+    void toolbarTogglePressUsesComboPopupDuration();
     void toolbarToggleReleaseUsesComboPopupDuration();
     void toolbarToggleReleaseHonorsMotionEffectsOff();
 
@@ -235,6 +236,43 @@ void WinUI3ToolbarTogglesTest::toolbarTogglePillHasThreeCrispRows()
     // platform rasterizer, so only the thin-axis row profile is asserted.
 }
 
+void WinUI3ToolbarTogglesTest::toolbarTogglePressUsesComboPopupDuration()
+{
+    QToolBar toolbar;
+    QAction *action = toolbar.addAction(QStringLiteral("Toggle"));
+    action->setCheckable(true);
+    action->setChecked(true);
+    toolbar.show();
+    (void)QTest::qWaitForWindowExposed(&toolbar);
+    auto *button = qobject_cast<QToolButton *>(toolbar.widgetForAction(action));
+    QVERIFY(button);
+
+    // The pressed compression of an already checked toggle is the same
+    // 167 ms selection motion as reselecting a combo popup item - not the
+    // synchronous pulse ordinary buttons use. Assert the real animation the
+    // driver created, not the duration helper.
+    QTest::qWait(200);
+    QCOMPARE(style->findChildren<QVariantAnimation *>().size(), 0);
+    QTest::mousePress(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
+    QTRY_VERIFY_WITH_TIMEOUT(!style->findChildren<QVariantAnimation *>().isEmpty(), 500);
+    const auto animations = style->findChildren<QVariantAnimation *>();
+    QCOMPARE(animations.size(), 1);
+    QCOMPARE(animations.constFirst()->duration(), 167);
+    QCOMPARE(animations.constFirst()->endValue().toReal(), 1.0);
+    QTest::mouseRelease(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
+    QTest::qWait(250);
+
+    // An unchecked button keeps the synchronous pulse: fast clicks stay
+    // observable and no timer is allocated.
+    action->setChecked(false);
+    QTest::mousePress(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
+    QCOMPARE(style->findChildren<QVariantAnimation *>().size(), 0);
+    QCOMPARE(WinUI3::Private::framePropertyRegistry().real(button, WinUI3::Private::pressProperty,
+                                                           -1.0),
+             1.0);
+    QTest::mouseRelease(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
+}
+
 void WinUI3ToolbarTogglesTest::toolbarToggleReleaseUsesComboPopupDuration()
 {
     QToolBar toolbar;
@@ -253,9 +291,11 @@ void WinUI3ToolbarTogglesTest::toolbarToggleReleaseUsesComboPopupDuration()
     QTest::qWait(200);
     QCOMPARE(style->findChildren<QVariantAnimation *>().size(), 0);
     QTest::mousePress(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
-    QCOMPARE(WinUI3::Private::framePropertyRegistry().real(button, WinUI3::Private::pressProperty,
-                                                           -1.0),
-             1.0);
+    QTRY_VERIFY_WITH_TIMEOUT(!style->findChildren<QVariantAnimation *>().isEmpty(), 500);
+    QCOMPARE(style->findChildren<QVariantAnimation *>().constFirst()->endValue().toReal(), 1.0);
+    // Let the press ramp settle before the release so the two animations
+    // cannot be confused in the registry.
+    QTest::qWait(250);
     QTest::mouseRelease(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
     // releaseButtonPress defers the animation by one event-loop tick; poll for
     // it instead of assuming a fixed delay on a loaded CI runner.
