@@ -905,25 +905,42 @@ static bool drawToolButtonLabelControl(const Style *style, const QStyleOption *o
             const qreal total = iconSize.width() + 6.0 + textWidth;
             const qreal logicalStart =
                     content.left() + qMax<qreal>(0.0, (content.width() - total) / 2.0);
+            // AppBarButton's label-on-right margins pin 16 top / 10 bottom,
+            // so the icon and label sit below the geometric centre. A plain
+            // Qt vertical centring leaves the top padding too small (#263).
+            const QPointF inset(0.0, AppBarButtonContentVerticalOffset);
             const QRectF iconRect =
                     visualRectF(tool->direction, content,
                                 QRectF(logicalStart, content.center().y() - iconSize.height() / 2.0,
-                                       iconSize.width(), iconSize.height()));
+                                       iconSize.width(), iconSize.height())
+                                        .translated(inset));
             paintThemedIcon(painter, tool->icon, iconRect, Qt::AlignCenter, textColor,
                             enabled ? QIcon::Normal : QIcon::Disabled,
                             tool->state & QStyle::State_On ? QIcon::On : QIcon::Off);
             const QRectF textRect = visualRectF(tool->direction, content,
                                                 QRectF(logicalStart + iconSize.width() + 6.0,
-                                                       content.top(), textWidth, content.height()));
+                                                       content.top(), textWidth, content.height())
+                                                        .translated(inset));
             paintGrayscaleText(painter, textRect.toRect(), Qt::AlignCenter | Qt::TextShowMnemonic,
                                tool->font, textColor, tool->text);
         } else if (buttonStyle == Qt::ToolButtonTextUnderIcon && textWidth > 0) {
+            // The icon and label form one stacked group. Pinning the icon to
+            // content.top() left a tall button with a tiny top inset and all
+            // the spare height below the label (#263); centre the whole
+            // stack in the content box instead, as the AppBarButton template
+            // centres its ContentRoot rows.
+            const qreal textHeight = tool->fontMetrics.height();
+            const qreal stackTop = content.top()
+                    + qMax<qreal>(0.0, (content.height() - iconSize.height() - textHeight) / 2.0);
             paintThemedIcon(painter, tool->icon,
-                            QRectF(content.center().x() - iconSize.width() / 2.0, content.top(),
+                            QRectF(content.center().x() - iconSize.width() / 2.0, stackTop,
                                    iconSize.width(), iconSize.height()),
                             Qt::AlignCenter, textColor, enabled ? QIcon::Normal : QIcon::Disabled,
                             tool->state & QStyle::State_On ? QIcon::On : QIcon::Off);
-            paintGrayscaleText(painter, content.adjusted(0, iconSize.height(), 0, 0).toRect(),
+            paintGrayscaleText(painter,
+                               QRectF(content.left(), stackTop + iconSize.height(), content.width(),
+                                      textHeight)
+                                       .toRect(),
                                Qt::AlignCenter | Qt::TextShowMnemonic, tool->font, textColor,
                                tool->text);
         } else if (hasIcon) {

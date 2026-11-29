@@ -73,6 +73,15 @@ constexpr int ShortcutFieldTextInset = 10;
 constexpr int ButtonPaddingTop = 5;
 constexpr int ButtonPaddingBottom = 6;
 constexpr int WinuiVerticalContentCenterOffset = 1;
+// AppBarButton_themeresources.xaml @ 9f89c2da: the label-on-right state pins
+// TextLabelOnRightMargin 8,16,12,10 and ContentViewboxMargin 12,16,0,10.
+// Both icon and label therefore sit 16 top / 10 bottom inside the button,
+// i.e. three logical pixels below the geometric centre. QToolButton's
+// TextBesideIcon maps to that state (issue #263).
+constexpr int AppBarButtonLabelTopInset = 16;
+constexpr int AppBarButtonLabelBottomInset = 10;
+constexpr int AppBarButtonContentVerticalOffset =
+        (AppBarButtonLabelTopInset - AppBarButtonLabelBottomInset) / 2;
 // TextBlock_themeresources.xaml (microsoft-ui-xaml 9f89c2da): BaseTextBlockStyle
 // inherits XamlAutoFontFamily + SemiBold into Title/BodyStrong; only the size
 // differs. XamlAutoFontFamily is the generic Segoe UI Variable family, whose
