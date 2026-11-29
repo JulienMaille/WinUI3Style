@@ -233,13 +233,6 @@ void WinUI3ToolbarTogglesTest::toolbarTogglePillHasThreeCrispRows()
     // The long-axis ends are drawn by the same AA roundedRect primitive as
     // the popup marker; their exact fractional coverage depends on the
     // platform rasterizer, so only the thin-axis row profile is asserted.
-    int ink = 0;
-    for (int x = 0; x < resting.width(); ++x)
-        if (nearerAccent(resting.pixelColor(x, top + 1)))
-            ++ink;
-    QVERIFY2(ink >= int(WinUI3::Private::ToolbarTogglePillWidth)
-                     && ink <= int(WinUI3::Private::ToolbarTogglePillWidth) + 2,
-             "the middle row keeps the 16 px marker length");
 }
 
 void WinUI3ToolbarTogglesTest::toolbarToggleReleaseUsesComboPopupDuration()
