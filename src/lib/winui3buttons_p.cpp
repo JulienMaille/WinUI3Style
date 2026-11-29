@@ -335,12 +335,14 @@ static bool drawButtonPanelPrimitive(QStyle::PrimitiveElement element, const QSt
         // same 167 ms transition), staying centered, and a disabled toggle
         // drops to the disabled accent like the marker does.
         const qreal pillLength = ToolbarTogglePillWidth * (1.0 - 0.375 * press);
-        QPainterPath pill;
-        pill.addRoundedRect(QRectF(surfaceRect.center().x() - pillLength / 2.0,
-                                   surfaceRect.bottom() - ToolbarTogglePillHeight - 1.0, pillLength,
-                                   ToolbarTogglePillHeight),
-                            ToolbarTogglePillRadius, ToolbarTogglePillRadius);
-        painter->fillPath(pill, enabled ? t.selectionAccent : t.accentFillDisabled);
+        const QRectF pillRect(surfaceRect.center().x() - pillLength / 2.0,
+                              surfaceRect.bottom() - ToolbarTogglePillHeight - 1.0, pillLength,
+                              ToolbarTogglePillHeight);
+        // Same primitive as the combo-popup marker and the NavigationView
+        // indicator: roundedRect enables Antialiasing so the 1.5 px ends
+        // read as arcs instead of a one-pixel square step.
+        roundedRect(painter, pillRect, enabled ? t.selectionAccent : t.accentFillDisabled,
+                    Qt::transparent, ToolbarTogglePillRadius);
     }
     return true;
 }
