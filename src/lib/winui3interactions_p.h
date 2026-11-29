@@ -57,7 +57,7 @@ WINUI3STYLE_EXPORT int interactionDuration(const QWidget *widget, InteractionMot
 struct StyleInteractionCallbacks
 {
     std::function<void(QWidget *, const char *, qreal, int)> animate;
-    std::function<void(QWidget *)> beginButtonPress;
+    std::function<void(QWidget *, int)> beginButtonPress;
     std::function<void(QWidget *, int)> releaseButtonPress;
     std::function<void(QWidget *)> cancelButtonPress;
     std::function<void(QWidget *)> stopAnimations;

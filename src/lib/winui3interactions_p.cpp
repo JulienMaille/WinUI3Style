@@ -649,7 +649,7 @@ bool StyleInteractionController::handleMousePress(QWidget *widget, QEvent *event
     if (static_cast<const QMouseEvent *>(event)->button() != Qt::LeftButton)
         return false;
     if (buttonPressPulse(widget))
-        m_callbacks.beginButtonPress(widget);
+        m_callbacks.beginButtonPress(widget, checkedToolbarToggle(widget) ? FastDuration : 0);
     else
         m_callbacks.animate(widget, pressProperty, 1.0,
                             interactionDuration(widget, InteractionMotion::Press, true));
