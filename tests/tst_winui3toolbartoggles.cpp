@@ -135,7 +135,9 @@ void WinUI3ToolbarTogglesTest::toolbarToggleCheckedUsesQuietFillWithAccentPill()
     // reads through the flank probe: inside the resting pill's long axis but
     // outside the 62.5% compressed one, rest shows the selection accent while
     // held shows the quiet pressed fill instead of the pill.
-    const QPoint pillFlankProbe(size.width() / 2 + 10, size.height() - 3);
+    // The 16 px marker leaves a 3 px flank between the resting and the
+    // 62.5%-compressed half-length; probe that flank, not the rounded end.
+    const QPoint pillFlankProbe(size.width() / 2 + 6, size.height() - 3);
     QCOMPARE(resting.pixelColor(pillFlankProbe), tokens.selectionAccent);
     QVERIFY2(colorDistance(pressed.pixelColor(pillFlankProbe), composite(tokens.subtleHover)) <= 1,
              "a held pill must compress away from its resting flank");
