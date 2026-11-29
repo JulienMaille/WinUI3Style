@@ -42,6 +42,11 @@ constexpr int CompactTableRowHeight = 28;
 constexpr int CompactItemViewHeaderHeight = 24;
 constexpr int CompactItemViewHeaderVerticalPadding = 2;
 constexpr qreal ControlRadius = 4.0;
+// Issue #244: the NavigationView SelectionIndicator (3 px thick, 1.5 px
+// radius, `selectionAccent`) rotated for a horizontal toolbar toggle row.
+constexpr qreal ToolbarTogglePillWidth = 24.0;
+constexpr qreal ToolbarTogglePillHeight = 3.0;
+constexpr qreal ToolbarTogglePillRadius = 1.5;
 // KeyTip-derived shortcut badges: 20 px cap height, 4 px gap, 6 px horizontal
 // inset, 12 px body text. Geometry is pinned here, never copied into paint.
 constexpr int ShortcutKeycapHeight = 20;
