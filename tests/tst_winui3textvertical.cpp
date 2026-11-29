@@ -15,6 +15,8 @@
 #include <QPainter>
 #include <QStyleOptionComboBox>
 #include <QStyleOptionMenuItem>
+#include <QStyleOptionToolButton>
+#include <QToolButton>
 #include <QtTest>
 
 #include "winui3testhelpers.h"
@@ -31,6 +33,8 @@ private slots:
     void lineEditKeepsAsymmetricContents();
     void comboLabelUsesWinuiVerticalPadding();
     void menuItemLabelUsesWinuiVerticalPadding();
+    void toolButtonBesideIconStaysCentered();
+    void toolButtonUnderIconStackIsCentered();
 };
 
 void WinUI3TextVerticalTest::initTestCase()
@@ -141,6 +145,13 @@ void WinUI3TextVerticalTest::comboLabelUsesWinuiVerticalPadding()
         style->drawControl(QStyle::CE_ComboBoxLabel, &blank, &emptyPainter, &combo);
     }
     const int styledTop = firstInkRow(image, &empty);
+    for (int y = 0; y < 20; ++y) {
+        int n = 0;
+        for (int x = 0; x < 160; ++x)
+            if (image.pixelColor(x, y) != empty.pixelColor(x, y))
+                ++n;
+        qWarning("row %d diff=%d", y, n);
+    }
     QVERIFY2(styledTop >= 0, "the closed combo label painted no ink");
     const int symmetricTop = referenceInkRow(editField, combo.font(), option.currentText, 160, 32);
     QVERIFY2(symmetricTop >= 0, "the symmetric combo reference painted no ink");
@@ -174,10 +185,118 @@ void WinUI3TextVerticalTest::menuItemLabelUsesWinuiVerticalPadding()
         style->drawControl(QStyle::CE_MenuItem, &blank, &emptyPainter, &menu);
     }
     const int styledTop = firstInkRow(image, &empty);
+    for (int y = 0; y < 20; ++y) {
+        int n = 0;
+        for (int x = 0; x < 160; ++x)
+            if (image.pixelColor(x, y) != empty.pixelColor(x, y))
+                ++n;
+        qWarning("row %d diff=%d", y, n);
+    }
     QVERIFY2(styledTop >= 0, "the menu item label painted no ink");
     const int symmetricTop = referenceInkRow(symmetric, option.font, option.text, 200, 32);
     QVERIFY2(symmetricTop >= 0, "the symmetric menu reference painted no ink");
     QCOMPARE(styledTop, symmetricTop - WinUI3::Private::WinuiVerticalContentCenterOffset);
+}
+
+void WinUI3TextVerticalTest::toolButtonBesideIconStaysCentered()
+{
+    // Issue #263. The pinned AppBarButton label-on-right margins belong to
+    // a 56 px CommandBar button and do not transfer to a short toolbar
+    // button: applying their 16/10 asymmetry pushed "Instant popup" too
+    // low. The beside-icon label stays vertically centred; only the
+    // stacked under-icon layout changes.
+    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
+    QVERIFY(style);
+
+    QStyleOptionToolButton option;
+    option.rect = QRect(0, 0, 160, 32);
+    option.state = QStyle::State_Enabled;
+    option.toolButtonStyle = Qt::ToolButtonTextBesideIcon;
+    option.iconSize = QSize(16, 16);
+    option.icon = QIcon(QPixmap(16, 16));
+    option.text = QStringLiteral("Text");
+    option.font = QApplication::font();
+    option.fontMetrics = QFontMetrics(option.font);
+
+    QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    {
+        QPainter painter(&image);
+        style->drawControl(QStyle::CE_ToolButtonLabel, &option, &painter, nullptr);
+    }
+    const QRect content = option.rect.adjusted(4, 2, -4, -2);
+    const int textWidth = option.fontMetrics.horizontalAdvance(option.text);
+    const qreal total = 16.0 + 6.0 + textWidth;
+    const int logicalStart = content.left() + qMax<qreal>(0.0, (content.width() - total) / 2.0);
+    const int textLeft = logicalStart + 16 + 6;
+    // Scan only the label lane so the icon's ink cannot be mistaken for it.
+    int styledTop = -1;
+    for (int y = 0; y < image.height() && styledTop < 0; ++y)
+        for (int x = textLeft - 1; x < image.width(); ++x)
+            if (image.pixelColor(x, y).alpha() > 0) {
+                styledTop = y;
+                break;
+            }
+    QVERIFY2(styledTop >= 0, "the tool button label painted no ink");
+
+    const QRect symmetric(textLeft, content.top(), textWidth, content.height());
+    const int symmetricTop = referenceInkRow(symmetric, option.font, option.text, 160, 32);
+    QVERIFY2(symmetricTop >= 0, "the symmetric label reference painted no ink");
+    QCOMPARE(styledTop, symmetricTop);
+}
+
+void WinUI3TextVerticalTest::toolButtonUnderIconStackIsCentered()
+{
+    // Issue #263: the stacked icon+label group must be centred in a tall
+    // tool button. The old path pinned the icon to content.top(), leaving
+    // the spare height entirely below the label (tiny top inset).
+    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
+    QVERIFY(style);
+
+    QStyleOptionToolButton option;
+    option.rect = QRect(0, 0, 160, 56);
+    option.state = QStyle::State_Enabled;
+    option.toolButtonStyle = Qt::ToolButtonTextUnderIcon;
+    option.iconSize = QSize(16, 16);
+    option.icon = QIcon(QPixmap(16, 16));
+    option.text = QStringLiteral("Under icon");
+    option.font = QApplication::font();
+    option.fontMetrics = QFontMetrics(option.font);
+
+    QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    {
+        QPainter painter(&image);
+        style->drawControl(QStyle::CE_ToolButtonLabel, &option, &painter, nullptr);
+    }
+    const QRect content = option.rect.adjusted(4, 2, -4, -2);
+    const qreal textHeight = option.fontMetrics.height();
+    const qreal stackTop =
+            content.top() + qMax<qreal>(0.0, (content.height() - 16.0 - textHeight) / 2.0);
+    QVERIFY2(stackTop > content.top(), "a tall button must indent the stacked group");
+
+    int first = -1;
+    int last = -1;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 8; x < image.width() - 8; ++x) {
+            if (image.pixelColor(x, y).alpha() > 0) {
+                if (first < 0)
+                    first = y;
+                last = y;
+            }
+        }
+    }
+    QVERIFY2(first >= 0, "the under-icon button painted no ink");
+    QVERIFY2(first >= qFloor(stackTop), "the icon must not start above the centred stack");
+    const int topInset = first;
+    const int bottomInset = image.height() - 1 - last;
+    // The font's ink box is not symmetric inside its line rect, so a up to
+    // four-pixel difference is still centred; the old top-anchored stack was
+    // off by more than ten on this 56 px button.
+    QVERIFY2(qAbs(topInset - bottomInset) <= 4,
+             qPrintable(QStringLiteral("stack not centred: top=%1 bottom=%2")
+                                .arg(topInset)
+                                .arg(bottomInset)));
 }
 
 QTEST_MAIN(WinUI3TextVerticalTest)
