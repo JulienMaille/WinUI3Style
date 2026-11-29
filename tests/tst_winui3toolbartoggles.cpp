@@ -11,6 +11,7 @@
 #include "../src/lib/winui3helpers_p.h"
 #include "../src/lib/winui3interactions_p.h"
 #include "../src/lib/winui3qtcompat_p.h"
+#include "../src/lib/winui3style_properties_p.h"
 #include "../src/lib/winui3tokens_p.h"
 #include "winui3testhelpers.h"
 
@@ -22,6 +23,7 @@
 #include <QTest>
 #include <QToolBar>
 #include <QToolButton>
+#include <QVariantAnimation>
 
 class WinUI3ToolbarTogglesTest final : public QObject
 {
@@ -29,9 +31,12 @@ class WinUI3ToolbarTogglesTest final : public QObject
 
 private slots:
     void initTestCase();
+    void cleanupTestCase();
     void toolbarToggleCheckedUsesQuietFillWithAccentPill_data();
     void toolbarToggleCheckedUsesQuietFillWithAccentPill();
     void toolbarToggleReselectUsesComboPopupDuration();
+    void toolbarToggleReleaseUsesComboPopupDuration();
+    void toolbarToggleReleaseHonorsMotionEffectsOff();
 
 private:
     QImage paintPanel(QToolButton *button, QStyle::State state, const QColor &surface) const;
@@ -42,6 +47,13 @@ void WinUI3ToolbarTogglesTest::initTestCase()
 {
     style = new WinUI3::Style(WinUI3::ThemeMode::Light);
     qApp->setStyle(style);
+}
+
+void WinUI3ToolbarTogglesTest::cleanupTestCase()
+{
+    // A failed motion-off assertion must not leave the shared style muted for
+    // other test functions in this binary.
+    style->setProperty("motionEffects", true);
 }
 
 QImage WinUI3ToolbarTogglesTest::paintPanel(QToolButton *target, QStyle::State state,
@@ -161,6 +173,67 @@ void WinUI3ToolbarTogglesTest::toolbarToggleReselectUsesComboPopupDuration()
     QCOMPARE(WinUI3::Private::interactionDuration(button, WinUI3::Private::InteractionMotion::Press,
                                                   true),
              83);
+}
+
+void WinUI3ToolbarTogglesTest::toolbarToggleReleaseUsesComboPopupDuration()
+{
+    QToolBar toolbar;
+    QAction *action = toolbar.addAction(QStringLiteral("Toggle"));
+    action->setCheckable(true);
+    action->setChecked(true);
+    toolbar.show();
+    (void)QTest::qWaitForWindowExposed(&toolbar);
+    auto *button = qobject_cast<QToolButton *>(toolbar.widgetForAction(action));
+    QVERIFY(button);
+
+    // The assertion is on the animation the driver actually created for the
+    // release, not on the duration helper: QToolButton takes the
+    // beginButtonPress/releaseButtonPress pulse path, which is the one that
+    // drives the pill compression.
+    QTest::qWait(200);
+    QCOMPARE(style->findChildren<QVariantAnimation *>().size(), 0);
+    QTest::mousePress(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
+    QCOMPARE(WinUI3::Private::framePropertyRegistry().real(button, WinUI3::Private::pressProperty,
+                                                           -1.0),
+             1.0);
+    QTest::mouseRelease(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
+    // releaseButtonPress defers the animation by one event-loop tick; poll for
+    // it instead of assuming a fixed delay on a loaded CI runner.
+    QTRY_VERIFY_WITH_TIMEOUT(!style->findChildren<QVariantAnimation *>().isEmpty(), 500);
+    const auto animations = style->findChildren<QVariantAnimation *>();
+    QCOMPARE(animations.size(), 1);
+    QCOMPARE(animations.constFirst()->duration(), 167);
+    QCOMPARE(animations.constFirst()->endValue().toReal(), 0.0);
+}
+
+void WinUI3ToolbarTogglesTest::toolbarToggleReleaseHonorsMotionEffectsOff()
+{
+    QVERIFY(style->setProperty("motionEffects", false));
+    QVERIFY(!WinUI3::Style::animationsAllowed());
+
+    QToolBar toolbar;
+    QAction *action = toolbar.addAction(QStringLiteral("Toggle"));
+    action->setCheckable(true);
+    action->setChecked(true);
+    toolbar.show();
+    (void)QTest::qWaitForWindowExposed(&toolbar);
+    auto *button = qobject_cast<QToolButton *>(toolbar.widgetForAction(action));
+    QVERIFY(button);
+
+    QTest::mousePress(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
+    QCOMPARE(WinUI3::Private::framePropertyRegistry().real(button, WinUI3::Private::pressProperty,
+                                                           -1.0),
+             1.0);
+    QTest::mouseRelease(button, Qt::LeftButton, Qt::NoModifier, button->rect().center());
+    QTest::qWait(30);
+    // No timed frame is created: the driver writes the settled press value
+    // synchronously when animations are switched off.
+    QCOMPARE(style->findChildren<QVariantAnimation *>().size(), 0);
+    QCOMPARE(WinUI3::Private::framePropertyRegistry().real(button, WinUI3::Private::pressProperty,
+                                                           -1.0),
+             0.0);
+    style->setProperty("motionEffects", true);
+    QVERIFY(WinUI3::Style::animationsAllowed());
 }
 
 QTEST_MAIN(WinUI3ToolbarTogglesTest)
