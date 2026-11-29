@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 
+#include <winui3style/winui3global.h>
+
 #include <QHash>
 #include <QList>
 #include <QPoint>
@@ -23,6 +25,8 @@ class QAbstractItemView;
 class QObject;
 class QEvent;
 class QToolBox;
+class QToolBar;
+class QToolButton;
 class QVariantAnimation;
 class QWidget;
 
@@ -38,6 +42,13 @@ struct ToggleDragState
     bool candidate = false;
     bool dragging = false;
 };
+
+enum class InteractionMotion { Hover, Press, Focus };
+
+// Exposed for the toolbar-toggle timing contract: the checked toolbar toggle
+// shares the combo-popup item reselect duration.
+WINUI3STYLE_EXPORT int interactionDuration(const QWidget *widget, InteractionMotion motion,
+                                           bool active);
 
 // The event filter is intentionally kept out of Style's rendering unit.  The
 // callbacks are the small seam to StylePrivate: interaction code owns event

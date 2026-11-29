@@ -9,6 +9,7 @@
 
 #include "../src/lib/winui3frameproperties_p.h"
 #include "../src/lib/winui3helpers_p.h"
+#include "../src/lib/winui3interactions_p.h"
 #include "../src/lib/winui3qtcompat_p.h"
 #include "../src/lib/winui3tokens_p.h"
 #include "winui3testhelpers.h"
@@ -30,6 +31,7 @@ private slots:
     void initTestCase();
     void toolbarToggleCheckedUsesQuietFillWithAccentPill_data();
     void toolbarToggleCheckedUsesQuietFillWithAccentPill();
+    void toolbarToggleReselectUsesComboPopupDuration();
 
 private:
     QImage paintPanel(QToolButton *button, QStyle::State state, const QColor &surface) const;
@@ -137,6 +139,26 @@ void WinUI3ToolbarTogglesTest::toolbarToggleCheckedUsesQuietFillWithAccentPill()
     QCOMPARE(resting.pixelColor(pillFlankProbe), tokens.selectionAccent);
     QVERIFY2(colorDistance(pressed.pixelColor(pillFlankProbe), composite(tokens.subtleHover)) <= 1,
              "a held pill must compress away from its resting flank");
+}
+
+void WinUI3ToolbarTogglesTest::toolbarToggleReselectUsesComboPopupDuration()
+{
+    QToolBar toolbar;
+    QAction *action = toolbar.addAction(QStringLiteral("Toggle"));
+    action->setCheckable(true);
+    action->setChecked(true);
+    toolbar.show();
+    auto *button = qobject_cast<QToolButton *>(toolbar.widgetForAction(action));
+    QVERIFY(button && button->isChecked());
+    QCOMPARE(WinUI3::Private::interactionDuration(button, WinUI3::Private::InteractionMotion::Press,
+                                                  true),
+             167);
+
+    // An unchecked toolbar toggle keeps the faster button duration.
+    action->setChecked(false);
+    QCOMPARE(WinUI3::Private::interactionDuration(button, WinUI3::Private::InteractionMotion::Press,
+                                                  true),
+             83);
 }
 
 QTEST_MAIN(WinUI3ToolbarTogglesTest)

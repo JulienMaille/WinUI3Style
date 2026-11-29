@@ -57,6 +57,7 @@
 #include <QTabBar>
 #include <QTextEdit>
 #include <QTimer>
+#include <QToolBar>
 #include <QToolButton>
 #include <QToolBox>
 #include <QVariantAnimation>
@@ -150,8 +151,6 @@ void centerPendingComboPopup(QWidget *popup, QComboBox *combo)
     if (targetY != popup->y())
         popup->move(popup->x(), targetY);
 }
-
-enum class InteractionMotion { Hover, Press, Focus };
 
 void animateMenuPopup(QWidget *popup, const QComboBox *combo)
 {
@@ -252,30 +251,6 @@ void animateMenuPopup(QWidget *popup, const QComboBox *combo)
     group->start();
 }
 
-int interactionDuration(const QWidget *widget, InteractionMotion motion, bool active)
-{
-    if (comboPopupItemView(widget))
-        return 167;
-    // TextBox and NumberBox switch their common visual states through setters;
-    // their templates define no timed transition. The TextBox helper button is
-    // discrete as well. Other button-like surfaces use WinUI's faster brush
-    // transition, while RadioButton's dot uses the normal duration.
-    if (qobject_cast<const QLineEdit *>(widget) || qobject_cast<const QAbstractSpinBox *>(widget)
-        || qobject_cast<const QTabBar *>(widget) || textBoxHelperButton(widget)) {
-        return 0;
-    }
-    if (qobject_cast<const QRadioButton *>(widget))
-        return NormalDuration;
-    if (qobject_cast<const QSlider *>(widget)) {
-        if (motion == InteractionMotion::Focus)
-            return 0;
-        return active ? NormalDuration : FastDuration;
-    }
-    if (qobject_cast<const QScrollBar *>(widget))
-        return FastDuration;
-    return FasterDuration;
-}
-
 bool revealsKeyboardFocus(int key)
 {
     switch (key) {
@@ -349,6 +324,36 @@ void prepareTooltipLabel(QLabel *label)
 }
 
 } // namespace
+
+int interactionDuration(const QWidget *widget, InteractionMotion motion, bool active)
+{
+    if (comboPopupItemView(widget))
+        return 167;
+    // Re-clicking an already selected toolbar toggle compresses the
+    // SelectionIndicator pill; use the same duration as reselecting a combo
+    // popup item so the two mapped selection motions agree.
+    if (const auto *tool = qobject_cast<const QToolButton *>(widget);
+        tool && tool->isChecked() && qobject_cast<const QToolBar *>(tool->parentWidget()))
+        return 167;
+    // TextBox and NumberBox switch their common visual states through setters;
+    // their templates define no timed transition. The TextBox helper button is
+    // discrete as well. Other button-like surfaces use WinUI's faster brush
+    // transition, while RadioButton's dot uses the normal duration.
+    if (qobject_cast<const QLineEdit *>(widget) || qobject_cast<const QAbstractSpinBox *>(widget)
+        || qobject_cast<const QTabBar *>(widget) || textBoxHelperButton(widget)) {
+        return 0;
+    }
+    if (qobject_cast<const QRadioButton *>(widget))
+        return NormalDuration;
+    if (qobject_cast<const QSlider *>(widget)) {
+        if (motion == InteractionMotion::Focus)
+            return 0;
+        return active ? NormalDuration : FastDuration;
+    }
+    if (qobject_cast<const QScrollBar *>(widget))
+        return FastDuration;
+    return FasterDuration;
+}
 
 StyleInteractionController::StyleInteractionController(Style *style,
                                                        StyleInteractionCallbacks callbacks)
