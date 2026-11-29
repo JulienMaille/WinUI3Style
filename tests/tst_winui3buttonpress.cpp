@@ -455,8 +455,7 @@ void WinUI3ButtonPressTest::checkedToolbarToggleKeepsFillOverBackdrop()
         style->drawPrimitive(QStyle::PE_PanelButtonTool, &option, &painter, button);
     }
     const QColor center = image.pixelColor(image.width() / 2, image.height() / 2);
-    QVERIFY2(center.alpha() > 0,
-             qPrintable(QStringLiteral("center alpha %1").arg(center.alpha())));
+    QVERIFY2(center.alpha() > 0, qPrintable(QStringLiteral("center alpha %1").arg(center.alpha())));
     QVERIFY2(colorDistance(center, expected) < 100,
              qPrintable(QStringLiteral("center #%1 vs fill #%2")
                                 .arg(center.name())

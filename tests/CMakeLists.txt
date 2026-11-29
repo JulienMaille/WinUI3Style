@@ -460,6 +460,7 @@ endif()
 # for both the Windows runtime DLL copy and the common test environment.
 set(_winui3style_linked_test_targets
         winui3style_buttons_tests
+        winui3style_toolbartoggles_tests
         winui3style_spinseparator_tests
         winui3style_menusurface_tests
         winui3style_paintmemo_tests
