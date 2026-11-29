@@ -12,7 +12,13 @@
 #include "../src/lib/winui3tokens_p.h"
 
 #include <QComboBox>
+#include <QGroupBox>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSpinBox>
 #include <QStyleOptionComboBox>
+#include <QStyleOptionFrame>
+#include <QStyleOptionSpinBox>
 #include <QTabWidget>
 
 class WinUI3MicaCardEditorTest final : public QObject
@@ -24,6 +30,7 @@ private slots:
     void init();
     void cleanup();
     void comboBoxInsideCardKeepsCardFillOverComposited();
+    void textBoxAndNumberBoxShareCardBackdropOverComposited();
 };
 
 void WinUI3MicaCardEditorTest::initTestCase()
@@ -162,6 +169,82 @@ void WinUI3MicaCardEditorTest::comboBoxInsideCardKeepsCardFillOverComposited()
             checkComboOverCard(dark, density, CardKind::DocumentTabs, true);
         }
     }
+}
+
+void WinUI3MicaCardEditorTest::textBoxAndNumberBoxShareCardBackdropOverComposited()
+{
+    // Issue #256. The pinned WinUI templates give TextBox and NumberBox the
+    // identical TextControlBackground brush (ControlFillColorDefaultBrush);
+    // over an opaque card on composited Mica both must composite over the
+    // same rebuilt card tone. The old QLineEdit path only Source-cleared,
+    // while CC_SpinBox rebuilt the card veil first, so siblings in one card
+    // showed two different backdrops for one brush. Same recipe as the
+    // ComboBox regression above.
+    DisableAnimationsGuard animations;
+    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
+    QVERIFY(style);
+    QWidget window;
+    window.setProperty("_winui_backdrop", 1);
+    window.setProperty("_winui_backdrop_effective", 2);
+    auto *island = new QWidget(&window);
+    island->setProperty(WinUI3::Style::SurfaceProperty, QStringLiteral("content"));
+    island->setGeometry(0, 0, 480, 320);
+    auto *card = new QGroupBox(QStringLiteral("Card"), island);
+    card->setGeometry(40, 40, 400, 240);
+    auto *focusSink = new QPushButton(QStringLiteral("Focus"), card);
+    focusSink->setGeometry(20, 20, 80, 28);
+    auto *line = new QLineEdit(card);
+    line->setGeometry(20, 60, 220, 32);
+    auto *spin = new QSpinBox(card);
+    spin->setGeometry(20, 110, 220, 32);
+    window.resize(480, 320);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    WinUI3::Private::syncContentSurfacesForBackdrop(&window);
+    focusSink->setFocus();
+
+    // Token/geometry pairs before the colour comparison: both editors see
+    // the same TextControlBackground token and the same card tone.
+    const WinUI3::Private::Tokens lineTokens = WinUI3::Private::tokens(line->palette());
+    const WinUI3::Private::Tokens spinTokens = WinUI3::Private::tokens(spin->palette());
+    QCOMPARE(lineTokens.control, spinTokens.control);
+    const QColor cardTone =
+            WinUI3::Private::veiledCard(WinUI3::Private::tokens(card->palette()).layer, true);
+    QCOMPARE(cardTone.alpha(), card->palette().color(QPalette::Base).alpha());
+    QCOMPARE(line->size(), spin->size());
+    QVERIFY(WinUI3::Private::paintsDirectlyOnBackdrop(line));
+    QVERIFY(WinUI3::Private::paintsDirectlyOnBackdrop(spin));
+    QVERIFY(WinUI3::Private::insideOpaqueCard(line));
+    QVERIFY(WinUI3::Private::insideOpaqueCard(spin));
+    QVERIFY(!line->hasFocus());
+    QVERIFY(!spin->hasFocus());
+
+    const auto paint = [&](QWidget *target, bool complex, const QPoint &at) {
+        QImage image(target->size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(cardTone);
+        QPainter painter(&image);
+        if (complex) {
+            QStyleOptionSpinBox option;
+            option.initFrom(target);
+            option.rect = QRect(QPoint(), target->size());
+            option.state = QStyle::State_Enabled;
+            option.frame = true;
+            style->drawComplexControl(QStyle::CC_SpinBox, &option, &painter, target);
+        } else {
+            QStyleOptionFrame option;
+            option.initFrom(target);
+            option.rect = QRect(QPoint(), target->size());
+            option.state = QStyle::State_Enabled;
+            style->drawPrimitive(QStyle::PE_PanelLineEdit, &option, &painter, target);
+        }
+        painter.end();
+        return image.pixelColor(at);
+    };
+    const QPoint center(line->width() / 2, line->height() / 2);
+    const QColor lineFill = paint(line, false, center);
+    const QColor spinFill = paint(spin, true, center);
+    QCOMPARE(lineFill, spinFill);
+    QVERIFY2(lineFill != cardTone, "the TextControlBackground fill is visible on both editors");
 }
 
 QTEST_MAIN(WinUI3MicaCardEditorTest)

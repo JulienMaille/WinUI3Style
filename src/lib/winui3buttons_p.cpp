@@ -480,10 +480,16 @@ static bool drawLineEditPanelPrimitive(const Style *, const QStyleOption *option
     // re-blends over stale light rows: white field on hover in dark,
     // and a stuck light fossil after a Light->Dark switch (only a
     // resize reallocates and heals).
-    eraseForBackdrop(painter, widget, option->rect, ControlRadius);
-    if (widget && widget->parentWidget()
-        && widget->parentWidget()->property(Style::SurfaceProperty).isValid()
-        && !paintsDirectlyOnBackdrop(widget)) {
+    // Same erase/card-refill recipe as CC_ComboBox and CC_SpinBox: both map
+    // to TextControlBackground in the pinned WinUI templates, so the three
+    // editors must composite that translucent fill over the same rebuilt
+    // surface tone (issue #256). Without the card refill a line edit over a
+    // card composites over alpha 0 while its spin-box sibling rebuilds the
+    // card veil, giving two different backdrops for one brush.
+    const bool erased = eraseForBackdropWithCardRefill(painter, widget, option->rect,
+                                                       cardRefillToneFor(widget, true));
+    if (!erased && widget && widget->parentWidget()
+        && widget->parentWidget()->property(Style::SurfaceProperty).isValid()) {
         painter->fillRect(option->rect, widget->parentWidget()->palette().color(QPalette::Window));
     }
     const bool focused = option->state & QStyle::State_HasFocus;
