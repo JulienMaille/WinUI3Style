@@ -1105,7 +1105,9 @@ void GalleryWindow::configurePaletteLab(bool captureMode)
 
 void GalleryWindow::refreshNavGlyphs()
 {
-    ui->navigationList->item(0)->setIcon(navigationGlyph(u'\uE7FB', palette()));
+    // Controls: ToggleRight from Segoe Fluent Icons (U+F19F), pinned in the
+    // official icon list referenced by docs/winui-2.4/manifest.json.
+    ui->navigationList->item(0)->setIcon(navigationGlyph(u'\uF19F', palette()));
     ui->navigationList->item(2)->setIcon(navigationGlyph(u'\uE713', palette()));
     ui->navigationList->item(4)->setIcon(navigationGlyph(u'\uE790', palette()));
     ui->navigationList->item(5)->setIcon(navigationGlyph(u'\uED58', palette()));
