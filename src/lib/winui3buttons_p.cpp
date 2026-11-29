@@ -59,6 +59,26 @@ QRectF devicePixelCenteredRect(const QPainter *painter, const QRectF &rect)
     return logical.mapRect(pixels);
 }
 
+// The combo-popup selection marker is rasterized on whole device pixels in
+// its thin axis: three fully covered rows with a soft 1.5 px cap at each
+// long-axis end. The toolbar surface rect is device-pixel-*centred*, which
+// would smear the marker's 3 px thickness over four half-covered rows. Shift
+// only the thin axis back to a whole device pixel and leave the long axis on
+// centres, exactly as the popup marker does.
+QRectF snapSelectionMarkerThinAxis(const QPainter *painter, const QRectF &rect)
+{
+    if (!painter || rect.isEmpty())
+        return rect;
+    bool invertible = false;
+    const QTransform device = painter->deviceTransform();
+    const QTransform logical = device.inverted(&invertible);
+    if (!invertible)
+        return rect;
+    QRectF pixels = device.mapRect(rect);
+    pixels.translate(0.0, std::floor(pixels.top()) - pixels.top());
+    return logical.mapRect(pixels);
+}
+
 QRectF editorClearSurfaceRect(const QRect &editorRect, const QRect &buttonRect,
                               Qt::LayoutDirection direction)
 {
@@ -341,8 +361,9 @@ static bool drawButtonPanelPrimitive(QStyle::PrimitiveElement element, const QSt
         // Same primitive as the combo-popup marker and the NavigationView
         // indicator: roundedRect enables Antialiasing so the 1.5 px ends
         // read as arcs instead of a one-pixel square step.
-        roundedRect(painter, pillRect, enabled ? t.selectionAccent : t.accentFillDisabled,
-                    Qt::transparent, ToolbarTogglePillRadius);
+        roundedRect(painter, snapSelectionMarkerThinAxis(painter, pillRect),
+                    enabled ? t.selectionAccent : t.accentFillDisabled, Qt::transparent,
+                    ToolbarTogglePillRadius);
     }
     return true;
 }
