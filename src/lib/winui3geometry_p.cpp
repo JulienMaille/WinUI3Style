@@ -66,7 +66,8 @@ qreal togglePositionFromTrackX(qreal trackX, Qt::LayoutDirection direction)
     return direction == Qt::RightToLeft ? 1.0 - visualPosition : visualPosition;
 }
 
-std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QWidget *widget)
+std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QStyleOption *option,
+                                    const QWidget *widget)
 {
     switch (metric) {
     case QStyle::PM_ButtonMargin:
@@ -161,6 +162,26 @@ std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QWidget *w
         return 36;
     case QStyle::PM_HeaderDefaultSectionSizeHorizontal:
         return 100;
+    case QStyle::PM_LayoutLeftMargin:
+    case QStyle::PM_LayoutTopMargin:
+    case QStyle::PM_LayoutRightMargin:
+    case QStyle::PM_LayoutBottomMargin: {
+        // The same window/child split QCommonStyle makes, with the Fluent
+        // gutter for a window and the content-area margin elsewhere.
+        bool isWindow = false;
+        if (option)
+            isWindow = option->state & QStyle::State_Window;
+        else if (widget)
+            isWindow = widget->isWindow();
+        const bool compact = densityModeFor(widget) == DensityMode::Compact;
+        if (isWindow)
+            return compact ? CompactLayoutWindowMargin : LayoutWindowMargin;
+        return compact ? CompactLayoutContentMargin : LayoutContentMargin;
+    }
+    case QStyle::PM_LayoutHorizontalSpacing:
+    case QStyle::PM_LayoutVerticalSpacing:
+        return densityModeFor(widget) == DensityMode::Compact ? CompactLayoutSpacing
+                                                              : LayoutSpacing;
     default:
         return std::nullopt;
     }

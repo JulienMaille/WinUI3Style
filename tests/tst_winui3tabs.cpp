@@ -30,6 +30,9 @@ private slots:
     void attachedTabBackdrop();
     void tabPaneStrokePreservation_data();
     void tabPaneStrokePreservation();
+    void tabStripWheelScrollsWithoutSwitching();
+    void tabStripWheelAtEndDoesNotSwitch();
+    void middleClickRequestsTabClose();
 };
 
 void WinUI3TabsTest::initTestCase()
@@ -490,6 +493,114 @@ void WinUI3TabsTest::tabPaneStrokePreservation()
         }
         QCOMPARE(image.pixelColor(sample), stroke);
     }
+}
+
+void WinUI3TabsTest::tabStripWheelScrollsWithoutSwitching()
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 1, 0)
+    // WinUI never changes the selected tab from the wheel; Qt would.
+    QCOMPARE(qApp->style()->styleHint(QStyle::SH_TabBar_AllowWheelScrolling), 0);
+#endif
+    QWidget window;
+    QTabBar bar(&window);
+    for (int index = 0; index < 8; ++index)
+        bar.addTab(QStringLiteral("Document %1").arg(index));
+    bar.resize(180, 32);
+    window.resize(180, 32);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+    QToolButton *left = nullptr;
+    QToolButton *right = nullptr;
+    const auto buttons = bar.findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly);
+    for (QToolButton *button : buttons) {
+        if (button->objectName() == QLatin1String("ScrollLeftButton"))
+            left = button;
+        else if (button->objectName() == QLatin1String("ScrollRightButton"))
+            right = button;
+    }
+    QVERIFY(left);
+    QVERIFY(right);
+    QVERIFY(left->isVisible());
+    QVERIFY(right->isVisible());
+    QVERIFY(left->isEnabled() == false);
+    QVERIFY(right->isEnabled());
+
+    const auto sendWheel = [&bar](int angleY) {
+        const QPointF local = QRectF(bar.rect()).center();
+        QWheelEvent event(local, bar.mapToGlobal(local.toPoint()), QPoint(), QPoint(0, angleY),
+                          Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(&bar, &event);
+    };
+
+    const int current = bar.currentIndex();
+    const int firstTabLeft = bar.tabRect(0).left();
+    sendWheel(-120);
+    QApplication::processEvents();
+    QCOMPARE(bar.currentIndex(), current);
+    QVERIFY2(bar.tabRect(0).left() < firstTabLeft,
+             "wheel down must scroll the strip toward later tabs");
+    const int scrolledLeft = bar.tabRect(0).left();
+    sendWheel(120);
+    QApplication::processEvents();
+    QCOMPARE(bar.currentIndex(), current);
+    QVERIFY2(bar.tabRect(0).left() > scrolledLeft,
+             "wheel up must scroll the strip back toward earlier tabs");
+}
+
+void WinUI3TabsTest::tabStripWheelAtEndDoesNotSwitch()
+{
+    // When every tab fits, no scroll button can reveal more tabs. The wheel
+    // must still not switch tabs: on Qt 6 the hint guarantees it, on Qt 5 the
+    // interaction filter swallows the event because the hint does not exist.
+    QWidget window;
+    QTabBar bar(&window);
+    bar.addTab(QStringLiteral("First"));
+    bar.addTab(QStringLiteral("Second"));
+    bar.addTab(QStringLiteral("Third"));
+    bar.resize(360, 32);
+    window.resize(360, 32);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+    const int current = bar.currentIndex();
+    const auto sendWheel = [&bar](int angleY) {
+        const QPointF local = QRectF(bar.rect()).center();
+        QWheelEvent event(local, bar.mapToGlobal(local.toPoint()), QPoint(), QPoint(0, angleY),
+                          Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(&bar, &event);
+    };
+    sendWheel(-120);
+    sendWheel(120);
+    QApplication::processEvents();
+    QCOMPARE(bar.currentIndex(), current);
+}
+
+void WinUI3TabsTest::middleClickRequestsTabClose()
+{
+    QTabBar bar;
+    bar.setTabsClosable(true);
+    bar.addTab(QStringLiteral("First"));
+    bar.addTab(QStringLiteral("Second"));
+    bar.resize(200, 32);
+    bar.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&bar));
+    QTRY_VERIFY(bar.tabRect(1).isValid());
+    QSignalSpy requested(&bar, &QTabBar::tabCloseRequested);
+    // Send the press/release pair explicitly: QTest::mouseClick with the
+    // middle button does not reliably deliver a release on every platform
+    // (Linux CI saw no tabCloseRequested), and QTabBar closes on release.
+    const QPoint pos = bar.tabRect(1).center();
+    const QPointF local(pos);
+    const QPointF global = bar.mapToGlobal(pos);
+    QMouseEvent press(QEvent::MouseButtonPress, local, global, Qt::MiddleButton, Qt::MiddleButton,
+                      Qt::NoModifier);
+    QApplication::sendEvent(&bar, &press);
+    QMouseEvent release(QEvent::MouseButtonRelease, local, global, Qt::MiddleButton, Qt::NoButton,
+                        Qt::NoModifier);
+    QApplication::sendEvent(&bar, &release);
+    QCOMPARE(requested.count(), 1);
+    QCOMPARE(requested.takeFirst().at(0).toInt(), 1);
 }
 
 QTEST_MAIN(WinUI3TabsTest)

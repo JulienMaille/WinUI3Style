@@ -12,6 +12,26 @@ namespace WinUI3::Private {
 
 constexpr int FasterDuration = 83;
 constexpr int FastDuration = 167;
+// Fluent layout ramp (Microsoft Learn "Content layout and spacing"): 8 epx
+// between sibling controls, 12 epx between content areas, 24 epx for the
+// standard desktop window gutter (12 epx below a 640 epx window width, which
+// Qt's single metric cannot express). Qt's QLayout defaults consume these
+// through PM_Layout*; they are a consistency extension, not a WinUI control
+// template value.
+//
+// Compact is a judgment extension too: the pinned Compact.xaml only shrinks
+// controls (editors 32 -> 24, ListView 40 -> 32, ...), it defines no layout
+// gutter. Each value takes one step down the Fluent ramp (8 -> 4, 12 -> 8,
+// 24 -> 16): all stay on the 4 px grid that every Windows scale plateau
+// renders as whole pixels, the ordering spacing < content < window is kept,
+// and none becomes 0, which Fluent reserves for flush edges (6 and 10 are
+// icon-alignment nudges, not layout gaps).
+constexpr int LayoutSpacing = 8;
+constexpr int CompactLayoutSpacing = 4;
+constexpr int LayoutContentMargin = 12;
+constexpr int CompactLayoutContentMargin = 8;
+constexpr int LayoutWindowMargin = 24;
+constexpr int CompactLayoutWindowMargin = 16;
 // AnimatedAcceptVisualSource uses the fast control transition for the
 // NormalOffToNormalOn segment. AnimatedIcon starts playback at that segment's
 // Start marker, so frames preceding the marker must not become an extra hold.

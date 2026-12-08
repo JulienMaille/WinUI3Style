@@ -111,6 +111,7 @@ private:
     bool handleMouseMove(QWidget *widget, QEvent *event);
     bool handleHoverMove(QWidget *widget, QEvent *event);
     bool handleMouseRelease(QWidget *widget, QEvent *event);
+    bool handleWheel(QWidget *widget, QEvent *event);
     // R2 focus/key group: same pure-motion extraction for focus, read-only
     // affordance, line-edit helper lifecycle and key handling.
     bool handleFocusIn(QWidget *widget, QEvent *event);

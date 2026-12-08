@@ -61,6 +61,7 @@
 #include <QToolButton>
 #include <QToolBox>
 #include <QVariantAnimation>
+#include <QWheelEvent>
 
 #ifdef Q_OS_WIN
 #  define NOMINMAX
@@ -769,6 +770,21 @@ bool StyleInteractionController::handleMouseRelease(QWidget *widget, QEvent *eve
         widget->update();
         return false;
     }
+#if QT_VERSION < QT_VERSION_CHECK(6, 11, 0)
+    // QTabBar only gained middle-click tab close in Qt 6.11. Provide the same
+    // release-to-close behavior on older Qt so the mapping does not depend on
+    // the runtime version; WinUI requests close for a closable tab here too.
+    if (auto *tabBar = qobject_cast<QTabBar *>(widget)) {
+        const auto *mouse = static_cast<const QMouseEvent *>(event);
+        if (mouse->button() == Qt::MiddleButton && tabBar->tabsClosable()) {
+            const int index = tabBar->tabAt(mousePositionPoint(mouse));
+            if (index != -1) {
+                Q_EMIT tabBar->tabCloseRequested(index);
+                return true;
+            }
+        }
+    }
+#endif
     if (static_cast<const QMouseEvent *>(event)->button() != Qt::LeftButton) {
         if (auto *slider = qobject_cast<QSlider *>(widget)) {
             m_callbacks.cancelSliderToolTip(slider);
@@ -814,6 +830,57 @@ bool StyleInteractionController::handleMouseRelease(QWidget *widget, QEvent *eve
         m_callbacks.animate(widget, pressProperty, 0.0,
                             interactionDuration(widget, InteractionMotion::Press, false));
     return false;
+}
+
+bool StyleInteractionController::handleWheel(QWidget *widget, QEvent *event)
+{
+    auto *tabBar = qobject_cast<QTabBar *>(widget);
+    if (!tabBar || !tabBar->isEnabled())
+        return false;
+    const auto *wheel = static_cast<QWheelEvent *>(event);
+    // WinUI TabView's tab strip is a horizontal ScrollViewer: the wheel
+    // scrolls it and never changes the selected tab. Qt's QTabBar wheelEvent
+    // does the opposite, so drive the strip's own scroll buttons here and let
+    // SH_TabBar_AllowWheelScrolling = 0 keep Qt out of it.
+    int step = 0;
+    if (wheel->angleDelta().y() != 0)
+        step = -wheel->angleDelta().y();
+    else if (wheel->angleDelta().x() != 0)
+        step = wheel->angleDelta().x();
+    else if (wheel->pixelDelta().y() != 0)
+        step = -wheel->pixelDelta().y();
+    else if (wheel->pixelDelta().x() != 0)
+        step = wheel->pixelDelta().x();
+    if (step == 0)
+        return false;
+    QToolButton *left = nullptr;
+    QToolButton *right = nullptr;
+    const auto buttons = tabBar->findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly);
+    for (QToolButton *button : buttons) {
+        if (button->objectName() == QLatin1String("ScrollLeftButton"))
+            left = button;
+        else if (button->objectName() == QLatin1String("ScrollRightButton"))
+            right = button;
+    }
+    // Only QTabBarPrivate's own named scroll buttons are driven here. Guessing
+    // by creation order could click an application-supplied tab button.
+    // The right button always reveals later tabs (QTabBarPrivate::scrollTabs),
+    // also in RTL where it is placed on the visual left.
+    QToolButton *target = step > 0 ? right : left;
+    if (!target || target->isHidden() || !target->isEnabled()) {
+#if QT_VERSION < QT_VERSION_CHECK(6, 1, 0)
+        // SH_TabBar_AllowWheelScrolling does not exist before Qt 6.1, so Qt 5
+        // would switch tabs in QTabBar::wheelEvent. WinUI never does: swallow
+        // the wheel event when the strip cannot scroll any further.
+        event->accept();
+        return true;
+#else
+        return false;
+#endif
+    }
+    target->click();
+    event->accept();
+    return true;
 }
 
 bool StyleInteractionController::handleFocusIn(QWidget *widget, QEvent *event)
@@ -1329,6 +1396,8 @@ bool StyleInteractionController::eventFilter(QObject *watched, QEvent *event)
         return handleHoverMove(widget, event);
     case QEvent::MouseButtonRelease:
         return handleMouseRelease(widget, event);
+    case QEvent::Wheel:
+        return handleWheel(widget, event);
     case QEvent::UngrabMouse:
         if (QComboBox *combo = editableComboForEditor(widget)) {
             framePropertyRegistry().set(combo, editableComboEditorPressPendingProperty, false);

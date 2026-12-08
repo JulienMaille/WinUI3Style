@@ -94,7 +94,7 @@ int pixelMetric(const Style *style, QStyle::PixelMetric metric, const QStyleOpti
     if ((metric == QStyle::PM_ButtonShiftHorizontal || metric == QStyle::PM_ButtonShiftVertical)
         && qobject_cast<const QCommandLinkButton *>(widget))
         return 0;
-    if (const auto value = pixelMetricValue(metric, widget))
+    if (const auto value = pixelMetricValue(metric, option, widget))
         return *value;
     return style->QProxyStyle::pixelMetric(metric, option, widget);
 }
@@ -784,6 +784,30 @@ int styleHint(const Style *style, QStyle::StyleHint hint, const QStyleOption *op
         return Qt::LeftButton;
     case QStyle::SH_ToolButtonStyle:
         return Qt::ToolButtonFollowStyle;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 1, 0)
+    case QStyle::SH_TabBar_AllowWheelScrolling:
+        // WinUI TabView's tab strip is a horizontal ScrollViewer: the wheel
+        // scrolls it and never changes the selected tab. Qt would switch tabs
+        // on the wheel (qtabbar.cpp wheelEvent). The interaction controller
+        // drives the strip's own scroll buttons; this keeps Qt from also
+        // switching the current tab when the strip cannot scroll.
+        return 0;
+#endif
+    case QStyle::SH_ComboBox_UseNativePopup:
+        // The closed ComboBox and its popup are style-owned WinUI surfaces.
+        // A native popup (macOS) would bypass the mapped flyout entirely.
+        return 0;
+    case QStyle::SH_ScrollBar_ContextMenu:
+        // WinUI's ScrollBar template has no context flyout.
+        return 0;
+    case QStyle::SH_Menu_Scrollable:
+        // MenuFlyoutPresenter wraps its items in a vertical ScrollViewer
+        // (VerticalScrollMode=Auto, VerticalScrollBarVisibility=Auto).
+        return 1;
+    case QStyle::SH_Widget_Animation_Duration:
+        // Generic Qt widget animations use the Fluent normal motion token;
+        // WinUI's own animation durations are 83/167/250 ms.
+        return Style::animationsAllowed() ? NormalDuration : 0;
     case QStyle::SH_UnderlineShortcut:
         // Qt-idiomatic Alt-reveal (QWindowsStyle: SPI_GETKEYBOARDCUES plus an
         // Alt event filter; underlines hidden by default on Windows). The Alt

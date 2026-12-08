@@ -573,6 +573,15 @@ void WinUI3InteractionTest::baseStyleContract()
     QCOMPARE(style.styleHint(QStyle::SH_ComboBox_PopupFrameStyle), int(QFrame::NoFrame));
     QCOMPARE(style.styleHint(QStyle::SH_Slider_AbsoluteSetButtons), int(Qt::LeftButton));
     QCOMPARE(style.styleHint(QStyle::SH_ToolButtonStyle), int(Qt::ToolButtonFollowStyle));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 1, 0)
+    QCOMPARE(style.styleHint(QStyle::SH_TabBar_AllowWheelScrolling), 0);
+#endif
+    QCOMPARE(style.styleHint(QStyle::SH_ComboBox_UseNativePopup), 0);
+    QCOMPARE(style.styleHint(QStyle::SH_ScrollBar_ContextMenu), 0);
+    QCOMPARE(style.styleHint(QStyle::SH_Menu_Scrollable), 1);
+    const bool widgetAnimate = style.styleHint(QStyle::SH_Widget_Animate) != 0;
+    QCOMPARE(style.styleHint(QStyle::SH_Widget_Animation_Duration),
+             widgetAnimate ? int(WinUI3::Private::NormalDuration) : 0);
 
     QStyleOptionMenuItem item;
     item.font = qApp->font();
