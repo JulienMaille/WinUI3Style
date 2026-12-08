@@ -1,5 +1,29 @@
 # Control coverage ledger
 
+## Stock subclass audit: QFontComboBox and QUndoView (2026-12-09)
+
+Mapping: `QFontComboBox` is a `QComboBox` and `QUndoView` is a `QListView`
+(`qfontcombobox.h` / `qundoview.h`), so the qobject_cast-based style paths apply
+unchanged; no subclass-specific paint was added.
+
+Evidence: `winui3style_subclasses_unit` (`tests/tst_winui3subclasses.cpp`)
+asserts, Standard and Compact, that QFontComboBox reports the mapped ComboBox
+frame width and arrow rect and renders a closed surface pixel-identical to a
+plain QComboBox with the same option, and that its popup container carries the
+mapped `0,4,0,4` margins. QUndoView rows measure the mapped 40/32 px ListView
+height, and a selected row paints the 3 px accent selection marker at the
+viewport's leading edge.
+
+Limitation: QFontComboBox's popup rows are owned by Qt's private
+`QFontFamilyDelegate`, a plain `QAbstractItemDelegate` whose `sizeHint()` and
+`paint()` never call QStyle. The ComboBoxItem row height and the mapped item
+paint therefore cannot apply to that popup; the style still owns the closed
+combo and the popup container surface. Fixing the rows needs a delegate or
+widget replacement, which the no-custom-widget rule excludes.
+
+Status: source-audited for both; the font popup rows stay a documented
+Qt-owned hole.
+
 ## Issue #119 — text one pixel too low (2026-11-22)
 
 Mapping: `QPushButton` → WinUI `Button`, `QComboBox` → `ComboBox` (closed
