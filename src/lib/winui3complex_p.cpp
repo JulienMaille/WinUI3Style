@@ -20,6 +20,7 @@ bool coveredComplex(QStyle::ComplexControl control)
     case QStyle::CC_SpinBox:
     case QStyle::CC_Slider:
     case QStyle::CC_ScrollBar:
+    case QStyle::CC_Dial:
         return true;
     default:
         return false;
@@ -37,7 +38,8 @@ bool drawComplexControl(const Style *style, QStyle::ComplexControl control,
     if (control == QStyle::CC_ComboBox || control == QStyle::CC_SpinBox)
         return drawEditorComplexControl(style, control, option, painter, widget, t);
 
-    if (control == QStyle::CC_Slider || control == QStyle::CC_ScrollBar)
+    if (control == QStyle::CC_Slider || control == QStyle::CC_ScrollBar
+        || control == QStyle::CC_Dial)
         return drawRangeComplexControl(style, control, option, painter, widget, t);
 
     return false;

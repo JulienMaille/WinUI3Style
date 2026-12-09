@@ -9,6 +9,7 @@
 
 class QStyleOption;
 class QStyleOptionComplex;
+class QStyleOptionSlider;
 class QWidget;
 
 namespace WinUI3::Private {
@@ -19,6 +20,13 @@ namespace WinUI3::Private {
 // treat nullopt as "no WinUI override, fall back to base QStyle".
 std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QStyleOption *option,
                                     const QWidget *widget);
+
+// RadialGauge-derived QDial geometry, shared by paint, subcontrol rects and
+// hit testing so the needle and the SC_DialHandle cannot drift apart.
+int dialScaleWidth(const QRect &rect);
+QRect dialRingRect(const QRect &rect);
+qreal dialValueFraction(const QStyleOptionSlider &dial);
+QPointF dialNeedleTip(const QRect &rect, const QStyleOptionSlider &dial);
 
 // The toggle track is a fixed 40 x 20 logical-pixel slot.  Keep its layout
 // direction math in one place so painting and pointer interaction cannot

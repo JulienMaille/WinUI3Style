@@ -128,6 +128,37 @@ sends an explicit press/release pair and guards the close emission on both the
 Qt-provided (>= 6.11) and style-provided (< 6.11) paths.
 Status: partial; a live WinUI pointer/wheel comparison remains.
 
+### QDial (consistency extension)
+
+Mapping: `QDial` has no WinUI control. The radial gauge idiom comes from
+CommunityToolkit's `RadialGauge` (CommunityToolkit/Windows `a2fa47ad`, the pin
+already used for SettingsControls), a Microsoft design-system control rather
+than a core WinUI template. Qt keeps all behavior (pointer mapping, wrapping,
+notch sizing, keyboard); QStyle owns the paint, subcontrol rects and hit
+testing.
+
+Pinned values (`components/RadialGauge`): MinAngle -150 / MaxAngle 150, a 300
+degree sweep that matches QDial's non-wrapping span; ScaleWidth 12 (% of
+radius), NeedleLength 58, NeedleWidth 5, TickLength 6, TickWidth 2, TickPadding
+24. ScaleBrush is SubtleFillColorSecondary and TickBrush
+TextFillColorTertiary. The needle and value arc use AccentFillColorDefault
+instead of the gauge's display-only AccentFillColorTertiary because this is an
+interactive range control and follows the Slider's value accent. No value
+readout is drawn: QDial owns no text. QDial is not on the Compact Sizing page,
+so the geometry is proportional and density-invariant.
+
+Evidence: `winui3style_dial_unit` (`tests/tst_winui3dial.cpp`) is
+Standard/Compact-parametrized for the subcontrol contracts (centered 92 px
+ring, handle inside it at the 58% needle length, hit test handle-then-groove)
+and pins the needle angle at minimum/middle/maximum (240/90/-60 degrees) with
+accent ink on the needle; it also covers inverted appearance, tick ink only
+when notches are visible, the wrapping seam, disabled accent compositing and a
+crop contract (no ink on the outermost row or column: the ring is inset by half
+its stroke). The Gallery Controls page exposes a dial in the "Progress and
+values" group (`galleryExposesDial`). Status: source-audited; an invented
+control has no official WinUI counterpart to compare against, so design
+acceptance remains with the maintainer.
+
 ## Issue #119 — text one pixel too low (2026-11-22)
 
 Mapping: `QPushButton` → WinUI `Button`, `QComboBox` → `ComboBox` (closed
@@ -944,7 +975,7 @@ row above; never promote a candidate from a green test alone.
 - `QSplitter`, `QScrollBar`, `QDialog`/`QMessageBox`: source-audited rows whose
   live review is still open (see their rows for the specific evidence).
 - Unmapped families: `QGraphicsView`, `QFontComboBox`, `QColumnView`,
-  `QUndoView`, `QMdiArea`/`QMdiSubWindow`, `QLCDNumber`, `QDial`, and composed
+  `QUndoView`, `QMdiArea`/`QMdiSubWindow`, `QLCDNumber`, and composed
   non-native `QFileDialog`/`QColorDialog`/`QFontDialog`/`QInputDialog`/
   `QProgressDialog`. Any implementation needs an explicit Qt-to-WinUI mapping
   first (METHODOLOGY section 1).

@@ -7,6 +7,7 @@
 
 #include <QHeaderView>
 #include <QTableView>
+#include <QtMath>
 #include <QStyleOptionComplex>
 #include <QStyleOptionGroupBox>
 #include <QStyleOptionSlider>
@@ -64,6 +65,46 @@ qreal togglePositionFromTrackX(qreal trackX, Qt::LayoutDirection direction)
 {
     const qreal visualPosition = (trackX - toggleKnobRestInset) / toggleKnobRestTravel;
     return direction == Qt::RightToLeft ? 1.0 - visualPosition : visualPosition;
+}
+
+int dialScaleWidth(const QRect &rect)
+{
+    const int radius = qMin(rect.width(), rect.height()) / 2;
+    return qBound(DialScaleWidthMinimum, qRound(radius * DialScaleWidthRatio),
+                  DialScaleWidthMaximum);
+}
+
+QRect dialRingRect(const QRect &rect)
+{
+    // Keep the ring one pixel inside the widget. Align by offset rather than
+    // QRect::center(), which floors even-sized rectangles half a pixel off.
+    const int side = qMax(2, qMin(rect.width(), rect.height()) - 2);
+    return QRect(rect.x() + (rect.width() - side) / 2, rect.y() + (rect.height() - side) / 2, side,
+                 side);
+}
+
+qreal dialValueFraction(const QStyleOptionSlider &dial)
+{
+    const int range = dial.maximum - dial.minimum;
+    if (range <= 0)
+        return 0.0;
+    // Mirror QCommonStyle::calcArrow: upsideDown (the default) follows the
+    // value directly, inverted appearance flips the needle.
+    const int position = dial.upsideDown ? dial.sliderPosition : dial.maximum - dial.sliderPosition;
+    return qreal(position - dial.minimum) / range;
+}
+
+QPointF dialNeedleTip(const QRect &rect, const QStyleOptionSlider &dial)
+{
+    // RadialGauge MinAngle -150 / MaxAngle 150 in Qt painter degrees is a
+    // 240..-60 sweep; Qt's wrapping dial is a full turn from 270.
+    const qreal start = dial.dialWrapping ? 270.0 : 240.0;
+    const qreal span = dial.dialWrapping ? 360.0 : 300.0;
+    const qreal angle = qDegreesToRadians(start - span * dialValueFraction(dial));
+    const qreal radius = qMin(rect.width(), rect.height()) / 2.0;
+    const qreal length = radius * DialNeedleLengthRatio;
+    return QPointF(rect.center().x() + length * qCos(angle),
+                   rect.center().y() - length * qSin(angle));
 }
 
 std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QStyleOption *option,
@@ -224,6 +265,18 @@ std::optional<QRect> complexControlRect(QStyle::ComplexControl control,
             }
             if (subControl == QStyle::SC_SliderTickmarks)
                 return slider->rect;
+        }
+    }
+    if (control == QStyle::CC_Dial) {
+        if (const auto *dial = qstyleoption_cast<const QStyleOptionSlider *>(option)) {
+            if (subControl == QStyle::SC_DialGroove || subControl == QStyle::SC_DialTickmarks)
+                return dialRingRect(dial->rect);
+            if (subControl == QStyle::SC_DialHandle) {
+                const QPointF tip = dialNeedleTip(dial->rect, *dial);
+                const int extent = qMax(8, dialScaleWidth(dial->rect) * 2);
+                return QRect(QPoint(qRound(tip.x()) - extent / 2, qRound(tip.y()) - extent / 2),
+                             QSize(extent, extent));
+            }
         }
     }
     if (control == QStyle::CC_ScrollBar) {
@@ -453,6 +506,10 @@ std::optional<QStyle::SubControl> complexControlHitTest(QStyle::ComplexControl c
         if (contains(QStyle::SC_SliderHandle))
             return QStyle::SC_SliderHandle;
         return contains(QStyle::SC_SliderGroove) ? QStyle::SC_SliderGroove : QStyle::SC_None;
+    case QStyle::CC_Dial:
+        if (contains(QStyle::SC_DialHandle))
+            return QStyle::SC_DialHandle;
+        return contains(QStyle::SC_DialGroove) ? QStyle::SC_DialGroove : QStyle::SC_None;
     case QStyle::CC_ScrollBar:
         for (QStyle::SubControl sub : { QStyle::SC_ScrollBarSubLine, QStyle::SC_ScrollBarAddLine,
                                         QStyle::SC_ScrollBarSlider, QStyle::SC_ScrollBarSubPage,

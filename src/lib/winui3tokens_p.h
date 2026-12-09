@@ -62,6 +62,21 @@ constexpr int CompactTableRowHeight = 28;
 constexpr int CompactItemViewHeaderHeight = 24;
 constexpr int CompactItemViewHeaderVerticalPadding = 2;
 constexpr qreal ControlRadius = 4.0;
+// QDial follows the radial gauge idiom of CommunityToolkit's RadialGauge
+// (CommunityToolkit/Windows a2fa47ad, components/RadialGauge): MinAngle -150 /
+// MaxAngle 150 is a 300 degree sweep, the same span QDial draws when not
+// wrapping; ScaleWidth 12 (% of radius), NeedleLength 58, NeedleWidth 5,
+// TickLength 6, TickWidth 2 and TickPadding 24 are its documented defaults.
+// QDial itself is not on the Compact Sizing page, so these are proportional to
+// the widget and density-invariant.
+constexpr qreal DialScaleWidthRatio = 0.12;
+constexpr int DialScaleWidthMinimum = 4; // Fluent control stroke family
+constexpr int DialScaleWidthMaximum = 16;
+constexpr qreal DialNeedleLengthRatio = 0.58;
+constexpr qreal DialNeedleWidthRatio = 0.05;
+constexpr qreal DialTickLengthRatio = 0.06;
+constexpr qreal DialTickWidthRatio = 0.02;
+constexpr qreal DialTickPaddingRatio = 0.24;
 // Issue #244: the combo-popup selection marker (16 px long, 3 px thick,
 // 1.5 px radius, `selectionAccent`) rotated for a horizontal toolbar row.
 constexpr qreal ToolbarTogglePillWidth = 16.0;
