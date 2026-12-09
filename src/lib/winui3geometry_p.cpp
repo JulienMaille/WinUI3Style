@@ -76,9 +76,13 @@ int dialScaleWidth(const QRect &rect)
 
 QRect dialRingRect(const QRect &rect)
 {
-    // Keep the ring one pixel inside the widget. Align by offset rather than
-    // QRect::center(), which floors even-sized rectangles half a pixel off.
-    const int side = qMax(2, qMin(rect.width(), rect.height()) - 2);
+    // The ring is a stroked arc, so half the pen width extends outside the
+    // rect it is drawn in. Inset by that half width (plus one pixel for
+    // antialiasing) or the scale is clipped by the widget bounds. Align by
+    // offset rather than QRect::center(), which floors even-sized rectangles
+    // half a pixel off.
+    const int inset = dialScaleWidth(rect) / 2 + 1;
+    const int side = qMax(2, qMin(rect.width(), rect.height()) - 2 * inset);
     return QRect(rect.x() + (rect.width() - side) / 2, rect.y() + (rect.height() - side) / 2, side,
                  side);
 }
@@ -273,7 +277,9 @@ std::optional<QRect> complexControlRect(QStyle::ComplexControl control,
                 return dialRingRect(dial->rect);
             if (subControl == QStyle::SC_DialHandle) {
                 const QPointF tip = dialNeedleTip(dial->rect, *dial);
-                const int extent = qMax(8, dialScaleWidth(dial->rect) * 2);
+                // Odd extent: QRect::center() stays exact instead of losing
+                // half a pixel on an even-sized handle.
+                const int extent = qMax(9, dialScaleWidth(dial->rect) * 2 + 1);
                 return QRect(QPoint(qRound(tip.x()) - extent / 2, qRound(tip.y()) - extent / 2),
                              QSize(extent, extent));
             }

@@ -111,8 +111,26 @@ void WinUI3DialTest::dialSubControlGeometry()
     QVERIFY(!groove.isEmpty());
     // Same centered ring in both densities: QDial is not on the Compact
     // Sizing page, and the radial geometry is proportional to the widget.
-    QCOMPARE(groove.size(), QSize(98, 98));
+    // The ring is inset by half the 6 px scale stroke plus a pixel, so the
+    // stroked arc stays inside the widget instead of being clipped.
+    QCOMPARE(groove.size(), QSize(92, 92));
     QCOMPARE(groove.center(), dial.rect().center());
+
+    // Crop regression: no ink on the outermost row or column.
+    const QImage image = renderDial(dial, option);
+    const QColor background = dial.palette().color(QPalette::Window);
+    for (int x = 0; x < image.width(); ++x) {
+        QVERIFY2(colorDistance(image.pixelColor(x, 0), background) < 20,
+                 "dial ink touches the top edge");
+        QVERIFY2(colorDistance(image.pixelColor(x, image.height() - 1), background) < 20,
+                 "dial ink touches the bottom edge");
+    }
+    for (int y = 0; y < image.height(); ++y) {
+        QVERIFY2(colorDistance(image.pixelColor(0, y), background) < 20,
+                 "dial ink touches the left edge");
+        QVERIFY2(colorDistance(image.pixelColor(image.width() - 1, y), background) < 20,
+                 "dial ink touches the right edge");
+    }
 
     const QRect handle =
             dial.style()->subControlRect(QStyle::CC_Dial, &option, QStyle::SC_DialHandle, &dial);
