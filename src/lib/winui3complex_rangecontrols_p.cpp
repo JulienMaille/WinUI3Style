@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "winui3complex_rangecontrols_p.h"
 
+#include "winui3geometry_p.h"
 #include "winui3helpers_p.h"
 #include "winui3paint_p.h"
 #include "winui3style_properties_p.h"
@@ -12,6 +13,7 @@
 #include <QGroupBox>
 #include <QPainter>
 #include <QStyleOptionSlider>
+#include <QtMath>
 
 namespace WinUI3::Private {
 using namespace PaintPrivate;
@@ -119,6 +121,84 @@ bool drawRangeComplexControl(const Style *style, QStyle::ComplexControl control,
             if ((option->state & QStyle::State_HasFocus) && keyboardFocusVisible(widget))
                 paintFocusRing(painter, option->rect, t.focusOuter, t.focusInner, 1, 3,
                                ControlRadius, ControlRadius - 1);
+            painter->restore();
+            return true;
+        }
+    }
+
+    if (control == QStyle::CC_Dial) {
+        if (const auto *dial = qstyleoption_cast<const QStyleOptionSlider *>(option)) {
+            // Same card guard as the slider: the dial paints no opaque fill.
+            const bool inCard = insideOpaqueCard(widget);
+            if (!inCard)
+                eraseForBackdrop(painter, widget, option->rect);
+            const bool enabled = option->state & QStyle::State_Enabled;
+            const bool hover = option->state & QStyle::State_MouseOver;
+            const bool pressed = option->state & QStyle::State_Sunken;
+            const QRect ring = dialRingRect(dial->rect);
+            const int scaleWidth = dialScaleWidth(dial->rect);
+            const qreal start = dial->dialWrapping ? 270.0 : 240.0;
+            const qreal span = dial->dialWrapping ? 360.0 : 300.0;
+            const qreal fraction = dialValueFraction(*dial);
+            // RadialGauge tints its display-only trail with AccentFillColorTertiary.
+            // An interactive dial follows the Slider's value accent instead.
+            const QColor valueColor = enabled ? (pressed         ? t.accentFillPressed
+                                                         : hover ? t.accentFillHover
+                                                                 : t.accentFill)
+                                              : t.accentFillDisabled;
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing);
+            painter->setBrush(Qt::NoBrush);
+            // Scale/trail: RadialGauge ScaleBrush is SubtleFillColorSecondary,
+            // the brush our subtleHover token carries.
+            painter->setPen(QPen(enabled ? t.subtleHover : t.controlDisabled, scaleWidth,
+                                 Qt::SolidLine, Qt::RoundCap));
+            painter->drawArc(ring, qRound(start * 16.0), qRound(-span * 16.0));
+            if (fraction > 0.0) {
+                painter->setPen(QPen(valueColor, scaleWidth, Qt::SolidLine, Qt::RoundCap));
+                const qreal end = start - span * fraction;
+                if (!dial->dialWrapping || end >= 0.0) {
+                    painter->drawArc(ring, qRound(start * 16.0), qRound((end - start) * 16.0));
+                } else {
+                    // Wrapped past 0 degrees: split into two arcs so the value
+                    // keeps one continuous path across the seam.
+                    painter->drawArc(ring, qRound(start * 16.0), qRound(-start * 16.0));
+                    painter->drawArc(ring, 0, qRound(end * 16.0));
+                }
+            }
+            if (dial->subControls & QStyle::SC_DialTickmarks) {
+                const qreal radius = qMin(dial->rect.width(), dial->rect.height()) / 2.0;
+                const qreal tickOuter = radius * (1.0 - DialTickPaddingRatio);
+                const qreal tickInner = tickOuter - radius * DialTickLengthRatio;
+                const int tickWidth = qMax(1, qRound(radius * DialTickWidthRatio));
+                const qint64 range = qint64(dial->maximum) - dial->minimum;
+                const qint64 requested =
+                        dial->tickInterval > 0 ? dial->tickInterval : dial->pageStep;
+                const qint64 interval = qMax<qint64>(1, qMax(requested, (range + 99) / 100));
+                painter->setPen(QPen(enabled ? t.textTertiary : t.textDisabled, tickWidth));
+                const QPointF center = dial->rect.center();
+                for (qint64 tick = dial->minimum; range > 0; tick += interval) {
+                    const qreal value = qreal(tick - dial->minimum) / range;
+                    const qreal tickFraction = dial->upsideDown ? value : 1.0 - value;
+                    const qreal angle = qDegreesToRadians(start - span * tickFraction);
+                    const QPointF direction(qCos(angle), -qSin(angle));
+                    painter->drawLine(QPointF(center.x() + direction.x() * tickInner,
+                                              center.y() + direction.y() * tickInner),
+                                      QPointF(center.x() + direction.x() * tickOuter,
+                                              center.y() + direction.y() * tickOuter));
+                    if (tick >= dial->maximum || interval > qint64(dial->maximum) - tick)
+                        break;
+                }
+            }
+            const QPointF tip = dialNeedleTip(dial->rect, *dial);
+            const int needleWidth = qMax(2,
+                                         qRound(qMin(dial->rect.width(), dial->rect.height()) / 2.0
+                                                * DialNeedleWidthRatio));
+            painter->setPen(QPen(valueColor, needleWidth, Qt::SolidLine, Qt::RoundCap));
+            painter->drawLine(QPointF(dial->rect.center()), tip);
+            if ((dial->state & QStyle::State_HasFocus) && keyboardFocusVisible(widget))
+                paintFocusRing(painter, dial->rect, t.focusOuter, t.focusInner, 1, 3, ControlRadius,
+                               ControlRadius - 1);
             painter->restore();
             return true;
         }

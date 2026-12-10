@@ -7,6 +7,7 @@
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDial>
 #include <QFrame>
 #include <QHeaderView>
 #include <QLabel>
@@ -38,6 +39,7 @@ private slots:
     void galleryTreeRowHighlight();
     void galleryDensityPanelsExposeVerticalNumberBoxes();
     void galleryPhantomFixtures();
+    void galleryExposesDial();
 };
 
 void WinUI3GalleryDensityTest::initTestCase()
@@ -323,6 +325,27 @@ void WinUI3GalleryDensityTest::galleryPhantomFixtures()
     QVERIFY(gallery.findChild<QProgressBar *>(QStringLiteral("animatedProgressBar")));
     disable->setChecked(true);
     QVERIFY(!pages->isEnabled());
+}
+
+void WinUI3GalleryDensityTest::galleryExposesDial()
+{
+    // METHODOLOGY section 6: the demo must expose a control before its row can
+    // claim coverage. QDial is a consistency extension, so this only checks
+    // that a real dial is on screen with its mapped properties.
+    GalleryWindow gallery;
+    auto *pages = gallery.findChild<QStackedWidget *>(QStringLiteral("pages"));
+    auto *dial = gallery.findChild<QDial *>(QStringLiteral("galleryDial"));
+    QVERIFY(pages);
+    QVERIFY(dial);
+    pages->setCurrentIndex(0);
+    gallery.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&gallery));
+    QVERIFY(dial->isVisible());
+    QVERIFY(dial->width() >= 112);
+    QVERIFY(dial->height() >= 112);
+    QCOMPARE(dial->value(), 60);
+    QVERIFY(dial->notchesVisible());
+    QVERIFY(dial->wrapping());
 }
 
 QTEST_MAIN(WinUI3GalleryDensityTest)
