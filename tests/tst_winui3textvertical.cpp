@@ -213,7 +213,11 @@ void WinUI3TextVerticalTest::toolButtonBesideIconStaysCentered()
     option.state = QStyle::State_Enabled;
     option.toolButtonStyle = Qt::ToolButtonTextBesideIcon;
     option.iconSize = QSize(16, 16);
-    option.icon = QIcon(QPixmap(16, 16));
+    // QPixmap(w, h) contents are uninitialized: an empty icon made the ink
+    // scans flaky. Fill it so every run measures the same mark.
+    QPixmap iconPixmap(16, 16);
+    iconPixmap.fill(Qt::black);
+    option.icon = QIcon(iconPixmap);
     option.text = QStringLiteral("Text");
     option.font = QApplication::font();
     option.fontMetrics = QFontMetrics(option.font);
@@ -258,7 +262,11 @@ void WinUI3TextVerticalTest::toolButtonUnderIconStackIsCentered()
     option.state = QStyle::State_Enabled;
     option.toolButtonStyle = Qt::ToolButtonTextUnderIcon;
     option.iconSize = QSize(16, 16);
-    option.icon = QIcon(QPixmap(16, 16));
+    // QPixmap(w, h) contents are uninitialized: an empty icon made the ink
+    // scans flaky. Fill it so every run measures the same mark.
+    QPixmap iconPixmap(16, 16);
+    iconPixmap.fill(Qt::black);
+    option.icon = QIcon(iconPixmap);
     option.text = QStringLiteral("Under icon");
     option.font = QApplication::font();
     option.fontMetrics = QFontMetrics(option.font);
