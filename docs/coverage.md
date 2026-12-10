@@ -159,6 +159,31 @@ values" group (`galleryExposesDial`). Status: source-audited; an invented
 control has no official WinUI counterpart to compare against, so design
 acceptance remains with the maintainer.
 
+### QLCDNumber (palette/frame extension)
+
+Mapping: `QLCDNumber` has no WinUI counterpart; the CommunityToolkit at the
+pinned commit has no LCD or seven-segment control. It paints its own segments
+(`qlcdnumber.cpp` `paintEvent`) from palette roles, so QStyle owns only its
+palette and frame.
+
+Design: `WindowText` is TextFillColorPrimary and both bevel tones
+(`QPalette::Light`/`Dark`) fold into the inherited `Window` surface so the
+legacy 3D edge reads flat. `CE_ShapedFrame` paints the Fluent control outline
+(ControlStrokeColorDefault, ControlCornerRadius) instead of QFrame's default
+`Box|Raised` bevel. The segment geometry stays QLCDNumber's own; WinUI's
+numeric idiom is a TextBlock readout, not a segment display, so no template
+parity is claimed.
+
+Evidence: `winui3style_lcd_unit` checks that the readout palette follows Dark
+and Light theme switches, that a pre-polish application palette is restored on
+unpolish, and that the frame draws the pinned stroke on the edge with rounded,
+hollow corners. It was RED with the palette branch removed (the custom
+WindowText stayed) and is GREEN now. The Gallery Controls page exposes an
+LCD readout beside the dial; the dark/light page-0-scrolled baselines are
+refreshed for the added widget (full-RGBA comparison of the CI capture sets,
+82/82 identical).
+Status: source-audited.
+
 ## Issue #119 — text one pixel too low (2026-11-22)
 
 Mapping: `QPushButton` → WinUI `Button`, `QComboBox` → `ComboBox` (closed
@@ -975,7 +1000,7 @@ row above; never promote a candidate from a green test alone.
 - `QSplitter`, `QScrollBar`, `QDialog`/`QMessageBox`: source-audited rows whose
   live review is still open (see their rows for the specific evidence).
 - Unmapped families: `QGraphicsView`, `QFontComboBox`, `QColumnView`,
-  `QUndoView`, `QMdiArea`/`QMdiSubWindow`, `QLCDNumber`, and composed
+  `QUndoView`, `QMdiArea`/`QMdiSubWindow`, and composed
   non-native `QFileDialog`/`QColorDialog`/`QFontDialog`/`QInputDialog`/
   `QProgressDialog`. Any implementation needs an explicit Qt-to-WinUI mapping
   first (METHODOLOGY section 1).

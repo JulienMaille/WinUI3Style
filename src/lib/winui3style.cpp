@@ -59,6 +59,7 @@
 #include <QGuiApplication>
 #include <QLinearGradient>
 #include <QListView>
+#include <QLCDNumber>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLayout>
@@ -312,6 +313,14 @@ QPalette ownedPaletteForWidget(QWidget *widget, QWidget *window, const QPalette 
     } else if (qobject_cast<QTableView *>(widget)) {
         palette.setColor(QPalette::Highlight, applicationTokens.subtleHover);
         palette.setColor(QPalette::HighlightedText, applicationTokens.textPrimary);
+    } else if (qobject_cast<QLCDNumber *>(widget)) {
+        // QLCDNumber paints its own segments from palette roles: WindowText
+        // for lit segments, Window for erased ones and Light/Dark for the
+        // legacy 3D bevel. Keep the readout on primary text and fold both
+        // bevel tones into the inherited surface so it reads flat.
+        palette.setColor(QPalette::WindowText, applicationTokens.textPrimary);
+        palette.setColor(QPalette::Light, applicationPalette.color(QPalette::Window));
+        palette.setColor(QPalette::Dark, applicationPalette.color(QPalette::Window));
     } else if (auto *editor = qobject_cast<QLineEdit *>(widget); editor && itemView(editor)) {
         palette.setColor(QPalette::Highlight, applicationAccent);
         palette.setColor(QPalette::HighlightedText, applicationTokens.textOnAccentPrimary);
@@ -912,8 +921,8 @@ void invalidateDensityTree(QWidget *root)
 // those deliberately partial elements are:
 //   * PE_Frame — owned for popup windows, item views and rich-text editors;
 //     a generic QFrame keeps the base frame;
-//   * CE_ShapedFrame — owned for the CalendarView popup overlay and
-//     winuiSettingsCard widgets;
+//   * CE_ShapedFrame — owned for the CalendarView popup overlay,
+//     winuiSettingsCard widgets and QLCDNumber's Fluent outline;
 //   * CE_CheckBoxLabel / CE_RadioButtonLabel — never painted, they only
 //     receive the shared button-family backdrop pre-erase;
 //   * the CE_* buttons dispatched through the renderer seams — a seam returns
@@ -2669,6 +2678,25 @@ void Style::polishSurfacePalette(QWidget *widget)
             palette.setColor(QPalette::Window, Private::popupSurfaceColor(palette));
         widget->setPalette(palette);
         widget->setAutoFillBackground(true);
+    }
+
+    if (!surface.isValid() && qobject_cast<QLCDNumber *>(widget)) {
+        // QLCDNumber owns its segment paint, so the style owns only its
+        // palette (see ownedPaletteForWidget). Registering it keeps the
+        // readout rebased on every theme/accent refresh.
+        widget->setProperty(ownedPaletteProperty, true);
+        d->registerPaletteOwner(widget);
+        const QPalette applicationPalette = qApp ? qApp->palette() : standardPalette();
+        widget->setPalette(ownedPaletteForWidget(widget, widget->window(), applicationPalette,
+                                                 Private::tokens(applicationPalette),
+                                                 accentColor()));
+        // setPalette() makes WA_SetPalette true before polish() installs the
+        // implicit snapshot, so install it here. Without it
+        // hasRuntimePaletteOverride() can never fire for this claimed widget
+        // and a palette set by the application after polish would be
+        // clobbered by the next theme refresh instead of disowning it.
+        widget->setProperty(implicitPaletteSnapshotProperty,
+                            QVariant::fromValue(widget->palette()));
     }
 }
 
