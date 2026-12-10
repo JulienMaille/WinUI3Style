@@ -31,6 +31,7 @@
 #include <QCalendarWidget>
 #include <QComboBox>
 #include <QCompleter>
+#include <QLCDNumber>
 #include <QListView>
 #include <QPainter>
 #include <QPainterPath>
@@ -38,6 +39,7 @@
 #include <QStyleOptionButton>
 #include <QStyleOptionComboBox>
 #include <QStyleOptionDockWidget>
+#include <QStyleOptionFrame>
 #include <QStyleOptionHeader>
 #include <QStyleOptionProgressBar>
 #include <QStyleOptionSizeGrip>
@@ -581,6 +583,25 @@ bool drawChromeControl(const Style *style, QStyle::ControlElement element,
         // BorderBrush is ControlStrokeColorDefaultBrush;
         // retain the calendar's already-rendered surface beneath that boundary.
         controlSurface(painter, option->rect, Qt::transparent, t.stroke, t.stroke, OverlayRadius);
+        return true;
+    }
+
+    if (element == QStyle::CE_ShapedFrame && widget && qobject_cast<const QLCDNumber *>(widget)) {
+        // QLCDNumber's default Box|Raised frame would reach the base style's
+        // 3D bevel. Paint the Fluent control outline instead; the segment
+        // paint below it is the widget's own. NoFrame stays frameless, and
+        // shapes with no box outline fall back to the base style.
+        const auto *frameOption = qstyleoption_cast<const QStyleOptionFrame *>(option);
+        if (!frameOption)
+            return false;
+        if (frameOption->frameShape == QFrame::NoFrame)
+            return true;
+        if (frameOption->frameShape != QFrame::Box && frameOption->frameShape != QFrame::Panel
+            && frameOption->frameShape != QFrame::StyledPanel)
+            return false;
+        eraseForBackdrop(painter, widget, option->rect);
+        controlSurface(painter, option->rect, Qt::transparent, t.stroke, t.stroke, ControlRadius,
+                       frameOption->lineWidth > 0 ? frameOption->lineWidth : 1);
         return true;
     }
 

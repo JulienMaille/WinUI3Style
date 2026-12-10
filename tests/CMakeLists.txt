@@ -135,6 +135,16 @@ if(WINUI3STYLE_BUILD_PLUGIN)
     add_dependencies(winui3style_dial_tests winui3styleplugin)
 endif()
 
+# QLCDNumber: palette and frame only (the widget paints its own segments).
+add_executable(winui3style_lcd_tests tst_winui3lcd.cpp)
+target_include_directories(winui3style_lcd_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/lib)
+target_link_libraries(winui3style_lcd_tests PRIVATE
+    WinUI3::Widgets Qt${QT_VERSION_MAJOR}::Test Qt${QT_VERSION_MAJOR}::Widgets)
+if(WINUI3STYLE_BUILD_PLUGIN)
+    add_dependencies(winui3style_lcd_tests winui3styleplugin)
+endif()
+
 add_executable(winui3style_typography_tests tst_winui3typography.cpp)
 target_include_directories(winui3style_typography_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/lib)
@@ -527,7 +537,8 @@ set(_winui3style_linked_test_targets
         winui3style_toolbox_tests
         winui3style_textvertical_tests
         winui3style_subclasses_tests
-        winui3style_dial_tests)
+        winui3style_dial_tests
+        winui3style_lcd_tests)
 # On Windows the executable directory is searched before PATH. Keep the
 # runtime DLL beside the linked test executables so an old manual copy can
 # never shadow the library that was just rebuilt. The tests share an output
@@ -609,6 +620,10 @@ add_test(NAME winui3style_subclasses_unit
 add_test(NAME winui3style_dial_unit
          COMMAND winui3style_dial_tests
              -o ${CMAKE_CURRENT_BINARY_DIR}/winui3style_dial_unit.txt,txt
+             -o -,txt)
+add_test(NAME winui3style_lcd_unit
+         COMMAND winui3style_lcd_tests
+             -o ${CMAKE_CURRENT_BINARY_DIR}/winui3style_lcd_unit.txt,txt
              -o -,txt)
 add_test(NAME winui3style_density_api_unit
          COMMAND winui3style_density_api_tests)
@@ -774,6 +789,9 @@ set_tests_properties(winui3style_subclasses_unit PROPERTIES
     ENVIRONMENT "${_winui3style_test_environment}"
 )
 set_tests_properties(winui3style_dial_unit PROPERTIES
+    ENVIRONMENT "${_winui3style_test_environment}"
+)
+set_tests_properties(winui3style_lcd_unit PROPERTIES
     ENVIRONMENT "${_winui3style_test_environment}"
 )
 set_tests_properties(winui3style_density_api_unit PROPERTIES

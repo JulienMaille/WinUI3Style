@@ -174,6 +174,9 @@ GalleryWindow::GalleryWindow(QWidget *parent, bool captureMode)
     : QMainWindow(parent), ui(new Ui::GalleryWindow)
 {
     ui->setupUi(this);
+    // QLCDNumber has no writable value property, so the Designer form cannot
+    // carry it; display a fixed value for the demo.
+    ui->galleryLcd->display(2026);
     configureGallery();
     populateCollections();
     populateIconSheet();
