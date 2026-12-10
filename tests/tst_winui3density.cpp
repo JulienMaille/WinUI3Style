@@ -50,6 +50,8 @@ private slots:
     void nullWidgetSizingUsesReceiverStyleDensity();
     void onlyDensityDependentQueriesReadDensity_data();
     void onlyDensityDependentQueriesReadDensity();
+    void layoutMetricsFollowFluentSpacing_data();
+    void layoutMetricsFollowFluentSpacing();
 };
 
 void WinUI3DensityTest::profilesExposeDocumentedSizing()
@@ -212,6 +214,48 @@ void WinUI3DensityTest::onlyDensityDependentQueriesReadDensity()
              densityMetrics(mode == 1 ? DensityMode::Compact : DensityMode::Standard)
                      .tableItemHeight);
     QCOMPARE(parent.reads, 1);
+}
+
+void WinUI3DensityTest::layoutMetricsFollowFluentSpacing_data()
+{
+    // Fluent layout ramp: 8 epx between sibling controls, 12 epx between
+    // content areas, 24 epx for the standard desktop window gutter. Compact
+    // takes one ramp step down each (a judgment extension: Compact.xaml has
+    // no layout gutters), staying on the 4 px grid.
+    QTest::addColumn<int>("density");
+    QTest::addColumn<int>("spacing");
+    QTest::addColumn<int>("contentMargin");
+    QTest::addColumn<int>("windowMargin");
+    QTest::newRow("standard") << int(WinUI3::DensityMode::Standard) << 8 << 12 << 24;
+    QTest::newRow("compact") << int(WinUI3::DensityMode::Compact) << 4 << 8 << 16;
+}
+
+void WinUI3DensityTest::layoutMetricsFollowFluentSpacing()
+{
+    QFETCH(int, density);
+    QFETCH(int, spacing);
+    QFETCH(int, contentMargin);
+    QFETCH(int, windowMargin);
+    WinUI3::Style style(WinUI3::ThemeMode::Light);
+    QWidget window;
+    window.setProperty("winuiDensity", density);
+    QWidget child(&window);
+    child.setProperty("winuiDensity", density);
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutHorizontalSpacing, nullptr, &child), spacing);
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutVerticalSpacing, nullptr, &child), spacing);
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutLeftMargin, nullptr, &child), contentMargin);
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutTopMargin, nullptr, &child), contentMargin);
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutRightMargin, nullptr, &child), contentMargin);
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutBottomMargin, nullptr, &child), contentMargin);
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutLeftMargin, nullptr, &window), windowMargin);
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutTopMargin, nullptr, &window), windowMargin);
+    // The option state still decides the window split when the widget is
+    // given (QLayout queries its owner this way).
+    QStyleOption option;
+    option.state = QStyle::State_Window;
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutRightMargin, &option, &window), windowMargin);
+    option.state = QStyle::State_None;
+    QCOMPARE(style.pixelMetric(QStyle::PM_LayoutRightMargin, &option, &child), contentMargin);
 }
 
 QTEST_MAIN(WinUI3DensityTest)

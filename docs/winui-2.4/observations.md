@@ -137,6 +137,13 @@ Pointer-over, pressed and selection brushes are discrete setters. The 200 ms
 animation in the template belongs to recovery from reorder hints, not ordinary
 tab selection.
 
+TabView interaction follows the pinned `TabView.cpp` / `TabViewItem.cpp`: the tab
+strip is a horizontal `ScrollViewer`, so the mouse wheel scrolls it and never
+changes the selected tab; a middle-button release over a closable tab requests its
+close; and TabView creates no tab context menu (applications supply one). Qt's
+`QTabBar` does the opposite on the wheel (it switches tabs), so the style pins
+`SH_TabBar_AllowWheelScrolling` to 0 and drives the strip's own scroll buttons.
+
 ListView uses a 40 px minimum item height, `16,0,12,0` content padding, a
 4 px item radius and a 3×16 px accent selection indicator with 1.5 px radius.
 Selected and pointer-over items use the secondary subtle fill; selected hover

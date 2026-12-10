@@ -24,6 +24,110 @@ widget replacement, which the no-custom-widget rule excludes.
 Status: source-audited for both; the font popup rows stay a documented
 Qt-owned hole.
 
+## QStyle parity pass against qlementine (2026-12-08)
+
+Third-party reference: `oclero/qlementine` `dev` @ `ed5dafb` (2026-12-06) was read
+as an implementation clue only (METHODOLOGY §2); every adopted behavior below is
+pinned to a Microsoft source, and qlementine's own values were not copied where
+they disagree with WinUI (for example its
+`SH_ScrollBar_LeftClickAbsolutePosition = 1` is the opposite of WinUI's
+track-paging scrollbar). Three areas were mapped.
+
+### Fluent layout metrics (consistency extension)
+
+Qt's generic `PM_Layout*` family has no WinUI control equivalent, so this is a
+consistency extension, not an official template value. Values follow Microsoft's
+Fluent layout guidance ([Content layout and
+spacing](https://learn.microsoft.com/windows/apps/design/style/spacing),
+[Alignment, margin, and
+padding](https://learn.microsoft.com/windows/apps/develop/ui/alignment-margin-padding)):
+8 epx between sibling controls, 12 epx between content areas, and 24 epx for the
+standard desktop window gutter (12 epx applies only below a 640 epx window
+width, which Qt's single metric cannot express). `PM_Layout*Margin` keeps
+QCommonStyle's window/child split: 24 when the option carries `State_Window` or
+the widget is a window, 12 otherwise. `PM_LayoutHorizontalSpacing` and
+`PM_LayoutVerticalSpacing` are 8. Tokens: `LayoutSpacing`, `LayoutContentMargin`
+and `LayoutWindowMargin` in `winui3tokens_p.h`.
+
+Compact is a further judgment extension: the pinned `Compact.xaml` only shrinks
+controls (editors 32→24, ListView 40→32, TreeView 28→24, …) and defines no
+layout gutter. Each value therefore takes exactly one step down the Fluent ramp:
+spacing 8→4, content margin 12→8, window gutter 24→16. All six values stay on
+the 4 px grid that every Windows scale plateau renders as whole pixels; the
+ordering spacing < content < window is preserved; and none becomes 0, which
+Fluent reserves for flush edges (6 and 10 are icon-alignment nudges, not layout
+gaps). Tokens: `CompactLayoutSpacing`, `CompactLayoutContentMargin` and
+`CompactLayoutWindowMargin`.
+
+Evidence: `layoutMetricsFollowFluentSpacing` is Standard/Compact-parametrized
+and pins both spacings, all four child margins, the window margin and the
+option-driven window split against literal ramp values. It was RED on the
+Compact row with density ignored (Standard 8/12/24 answered in Compact mode) and
+is GREEN now. The deterministic Gallery run produced 82 captures, byte-identical
+across two runs. Against the pre-change baseline, 32 are unchanged and 50 are
+refreshed: the page, wizard and content-dialog captures shift because those
+layouts consume the default margins and spacing this mapping now owns, plus
+the standalone checkbox/radio/slider grabs whose host rows reflowed and the
+Collections tree/table grabs, which are captured in Compact and grew 531→539 px
+as the smaller Compact margins gave the view more room. (An earlier alpha-only
+local audit undercounted this; the CI artifacts' full-RGBA comparison is the
+evidence of record.) The Qt 6.12.1 and Qt 6.8.3 capture sets are each
+pixel-identical to the refreshed baselines (82/82 files, the six page-5 files
+through the 6.8.3 overlay). The maintainer's visual approval of the refreshed
+captures is still outstanding.
+
+Status: source-audited; maintainer approval of the refreshed captures pending.
+
+### Owned style hints (source-audited)
+
+Qt hints that change a covered widget's behavior are answered explicitly instead
+of inherited from the base style:
+
+- `SH_TabBar_AllowWheelScrolling` = 0 (Qt 6.1+): WinUI TabView never changes tabs on
+  the wheel (see the tab-strip mapping below). Qt 6.8/6.12 would otherwise switch
+  tabs.
+- `SH_ComboBox_UseNativePopup` = 0: the ComboBox popup is the style-owned WinUI
+  flyout; a platform-native popup (macOS) would bypass the mapping.
+- `SH_ScrollBar_ContextMenu` = 0: WinUI's ScrollBar template has no context
+  flyout (`ScrollBar_themeresources.xaml`, manifest pin).
+- `SH_Menu_Scrollable` = 1: `MenuFlyoutPresenter` wraps its items in a
+  `ScrollViewer` with `VerticalScrollMode=Auto` and
+  `VerticalScrollBarVisibility=Auto`
+  (`MenuFlyout_themeresources.xaml`, manifest pin).
+- `SH_Widget_Animation_Duration` = the Fluent normal motion token (250 ms) while
+  animations are allowed, 0 otherwise. Generic Qt widget animations are not a
+  WinUI template; the value comes from `manifest.json` `motion.normal_ms`.
+
+Evidence: `baseStyleContract` pins each answer, and for the animation duration it
+checks agreement with `SH_Widget_Animate` rather than restating the flag. Live
+checks for the scrollbar and menu hints remain.
+
+### Tab strip wheel (TabView)
+
+Mapping: `QTabBar` → WinUI `TabView` tab strip (`TabView.cpp` /
+`TabViewItem.cpp`, microsoft-ui-xaml commit `9f89c2da`). The strip is a
+horizontal `ScrollViewer`, so the wheel scrolls it and never changes the selected
+tab. The interaction controller consumes wheel events over a `QTabBar` and
+clicks the strip's own ScrollLeft/ScrollRight buttons, which keeps Qt's
+`makeVisible()` scrolling and accessibility intact; when the strip cannot
+scroll, the event is left to Qt, whose tab switching is disabled by the hint
+above (on Qt < 6.1, where the hint does not exist, the filter swallows the
+event instead). Middle-click close follows `TabViewItem::OnPointerReleased`:
+Qt emits `tabCloseRequested` for a middle release when `tabsClosable()` is set
+from Qt 6.11 on, and the interaction filter provides the same emission on
+older Qt so the behavior does not depend on the runtime version.
+TabView creates no context menu of its own (applications supply the flyout), so
+no right-click menu is synthesized.
+
+Evidence: `tabStripWheelScrollsWithoutSwitching` asserts the pinned hint, the
+presence and initial states of both scroll buttons, that wheel down scrolls
+toward later tabs, wheel up scrolls back, and the current tab never changes. It
+was RED with both halves of the fix removed (the base hint switched the current
+tab and the strip did not scroll) and is GREEN with them. `middleClickRequestsTabClose`
+sends an explicit press/release pair and guards the close emission on both the
+Qt-provided (>= 6.11) and style-provided (< 6.11) paths.
+Status: partial; a live WinUI pointer/wheel comparison remains.
+
 ## Issue #119 — text one pixel too low (2026-11-22)
 
 Mapping: `QPushButton` → WinUI `Button`, `QComboBox` → `ComboBox` (closed
