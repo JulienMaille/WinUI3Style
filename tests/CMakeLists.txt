@@ -265,6 +265,26 @@ if(WINUI3STYLE_BUILD_PLUGIN)
     add_dependencies(winui3style_splitter_tests winui3styleplugin)
 endif()
 
+# Designer example contracts: load every examples/designer-ui/*.ui through
+# QUiLoader and assert its single winui* dynamic property survived. UiTools
+# ships with the qttools module, which a minimal Qt install may omit, so the
+# test is opt-in on its availability (never a library build requirement).
+find_package(${WINUI3STYLE_QT} QUIET COMPONENTS UiTools)
+set(_winui3style_uitools_found "${WINUI3STYLE_QT}UiTools_FOUND")
+if(${${_winui3style_uitools_found}})
+    add_executable(winui3style_examples_tests tst_winui3examples.cpp)
+    target_include_directories(winui3style_examples_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/lib)
+    target_compile_definitions(winui3style_examples_tests PRIVATE
+        WINUI3STYLE_EXAMPLES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../examples/designer-ui")
+    target_link_libraries(winui3style_examples_tests PRIVATE
+        WinUI3::Widgets Qt${QT_VERSION_MAJOR}::Test Qt${QT_VERSION_MAJOR}::Widgets
+        ${WINUI3STYLE_QT}::UiTools)
+    if(WINUI3STYLE_BUILD_PLUGIN)
+        add_dependencies(winui3style_examples_tests winui3styleplugin)
+    endif()
+endif()
+
 # DataGrid-like table header + sort indicator contracts (60 KB cap: views has
 # no headroom). Same shape as winui3style_scrollbarcard_tests: links the
 # public library plus Qt Test/Widgets, resolves the trailing-column seam in
@@ -551,6 +571,9 @@ set(_winui3style_linked_test_targets
         winui3style_subclasses_tests
         winui3style_dial_tests
         winui3style_lcd_tests)
+if(TARGET winui3style_examples_tests)
+    list(APPEND _winui3style_linked_test_targets winui3style_examples_tests)
+endif()
 # On Windows the executable directory is searched before PATH. Keep the
 # runtime DLL beside the linked test executables so an old manual copy can
 # never shadow the library that was just rebuilt. The tests share an output
@@ -661,6 +684,10 @@ add_test(NAME winui3style_scrollbar_unit
          COMMAND winui3style_scrollbar_tests)
 add_test(NAME winui3style_splitter_unit
          COMMAND winui3style_splitter_tests)
+if(TARGET winui3style_examples_tests)
+    add_test(NAME winui3style_examples_unit
+             COMMAND winui3style_examples_tests)
+endif()
 add_test(NAME winui3style_tableheader_unit
          COMMAND winui3style_tableheader_tests)
 add_test(NAME winui3style_rubberband_unit
