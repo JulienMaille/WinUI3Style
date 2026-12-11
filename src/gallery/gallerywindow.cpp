@@ -6,6 +6,14 @@
 #include <QApplication>
 #include <QActionGroup>
 #include <QCalendarWidget>
+#include <QCheckBox>
+#include <QColor>
+#include <QGroupBox>
+#include <QGraphicsEllipseItem>
+#include <QGraphicsRectItem>
+#include <QGraphicsScene>
+#include <QGraphicsTextItem>
+#include <QGraphicsView>
 #include <QColorDialog>
 #include <QCompleter>
 #include <QDialog>
@@ -18,6 +26,7 @@
 #include <QFontDatabase>
 #include <QFontInfo>
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QIcon>
 #include <QPixmap>
 #include <QHeaderView>
@@ -239,6 +248,55 @@ void GalleryWindow::showIssue272Fixture()
         if (area->verticalScrollBar())
             area->verticalScrollBar()->setValue(qMax(0, top.y() - 20));
     });
+}
+
+void GalleryWindow::showGraphicsViewFixture()
+{
+    auto *fixture = new QWidget(nullptr, Qt::Window);
+    fixture->setAttribute(Qt::WA_DeleteOnClose);
+    fixture->setWindowTitle(tr("QGraphicsView — viewport chrome"));
+    fixture->setProperty("winuiBackdrop", QStringLiteral("mica"));
+
+    auto *root = new QVBoxLayout(fixture);
+    root->addWidget(new QLabel(tr("Scene items are Qt-owned; only viewport chrome and scrollbars are mapped."),
+                               fixture));
+    auto *row = new QHBoxLayout;
+    auto *bare = new QGraphicsView(fixture);
+    auto *card = new QGroupBox(tr("Inside card"), fixture);
+    auto *cardLayout = new QVBoxLayout(card);
+    auto *inCard = new QGraphicsView(card);
+    cardLayout->addWidget(inCard);
+    row->addWidget(bare);
+    row->addWidget(card);
+    root->addLayout(row);
+
+    auto *mica = new QCheckBox(tr("Mica backdrop"), fixture);
+    mica->setChecked(true);
+    connect(mica, &QCheckBox::toggled, fixture, [fixture](bool checked) {
+        fixture->setProperty("winuiBackdrop",
+                             checked ? QStringLiteral("mica") : QStringLiteral("none"));
+    });
+    root->addWidget(mica);
+
+    const auto populate = [](QGraphicsView *view) {
+        auto *scene = new QGraphicsScene(view);
+        scene->setSceneRect(0, 0, 900, 1200);
+        for (int row = 0; row < 12; ++row) {
+            for (int column = 0; column < 3; ++column) {
+                auto *item = new QGraphicsRectItem(column * 280 + 20, row * 96 + 20, 240, 60);
+                item->setBrush(QColor::fromHsv((row * 37 + column * 80) % 360, 90, 190));
+                scene->addItem(item);
+            }
+        }
+        auto *text = scene->addText(tr("Scroll the viewport to compare the thumb with the scrollbar."));
+        text->setPos(20, 1180);
+        view->setScene(scene);
+        view->setMinimumSize(320, 320);
+    };
+    populate(bare);
+    populate(inCard);
+    fixture->resize(880, 600);
+    fixture->show();
 }
 
 void GalleryWindow::changeEvent(QEvent *event)
