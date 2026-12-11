@@ -224,6 +224,13 @@ struct Tokens
     // DividerStrokeColorDefaultBrush / CardStrokeColorDefaultBrush resources.
     QColor menuSeparatorStroke;
     QColor dialogSeparatorStroke;
+    // Issue #272: QSplitter has no WinUI template, so its grip stays on the
+    // pinned divider/control-stroke ramp instead of sharing the ScrollBar
+    // thumb's ControlStrongFillColorDefaultBrush. Common_themeresources_any.xaml
+    // (microsoft-ui-xaml 9f89c2da): DividerStrokeColorDefault #0F000000 Light /
+    // #15FFFFFF Dark, ControlStrokeColorSecondary #29000000 / #18FFFFFF.
+    QColor splitterStroke;
+    QColor splitterStrokeHover;
     QColor selectedTabFill;
     // DataGrid-like header band. Dark rests a touch above the alternate row;
     // light must sit a touch BELOW it so the header reads as a distinct band
@@ -408,6 +415,8 @@ inline Tokens buildTokens(const QPalette &palette)
     t.tooltipFill = t.dark ? QColor(44, 44, 44) : QColor(249, 249, 249);
     t.menuSeparatorStroke = t.dark ? QColor(255, 255, 255, 21) : QColor(0, 0, 0, 15);
     t.dialogSeparatorStroke = t.dark ? QColor(0, 0, 0, 25) : QColor(0, 0, 0, 15);
+    t.splitterStroke = t.dark ? QColor(255, 255, 255, 21) : QColor(0, 0, 0, 15);
+    t.splitterStrokeHover = t.dark ? QColor(255, 255, 255, 24) : QColor(0, 0, 0, 41);
     // ContentDialog command-footer base (LayerFill derivation input) and
     // smoke-layer scrim; fixed WinUI values, not palette derivations.
     t.dialogCommandFill = dialogCommandFillColor(t.dark);

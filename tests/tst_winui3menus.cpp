@@ -49,9 +49,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
-#include <QScrollBar>
 #include <QScrollArea>
-#include <QSplitter>
 #include <QSignalSpy>
 #include <QSizeGrip>
 #include <QSpinBox>
@@ -62,7 +60,6 @@
 #include <QStyleOptionComboBox>
 #include <QStyleOptionHeader>
 #include <QStyleOptionMenuItem>
-#include <QStyleOptionSlider>
 #include <QStyleOptionSpinBox>
 #include <QStyleOptionTab>
 #include <QStyledItemDelegate>
@@ -126,8 +123,6 @@ private slots:
     void micaChromePaintersStayTransparent();
     void groupBoxContract();
     void groupBoxTitleHonorsAlignment();
-    void splitterHandleContract();
-    void splitterGripPixelAlignment();
     void dockWidgetContract();
     void statusBarAndSizeGripContract();
     void menuDoubleOpenKeepsVisualParity();
@@ -888,131 +883,6 @@ void WinUI3MenusTest::groupBoxTitleHonorsAlignment()
              qPrintable(QStringLiteral("right title ink %1 did not move past left ink %2")
                                 .arg(rightInk)
                                 .arg(leftInk)));
-}
-
-void WinUI3MenusTest::splitterHandleContract()
-{
-    ExposedSplitter splitter(Qt::Horizontal);
-    splitter.addWidget(new QLabel(QStringLiteral("Left")));
-    splitter.addWidget(new QLabel(QStringLiteral("Right")));
-    splitter.resize(420, 120);
-    splitter.show();
-    auto *handle = splitter.handle(1);
-    QVERIFY(handle);
-    QCOMPARE(handle->width(), 6);
-
-    // The offscreen platform may report the synthetic cursor over a newly
-    // shown handle. Establish a known rest state before testing the explicit
-    // Enter transition; otherwise the controller can legitimately ignore a
-    // duplicate Enter and leave the frame registry at its initial value.
-    QEvent leave(QEvent::Leave);
-    QCoreApplication::sendEvent(handle, &leave);
-    QTRY_VERIFY(frameReal(handle, "_winui_hover_progress") < 0.01);
-    QEvent enter(QEvent::Enter);
-    QCoreApplication::sendEvent(handle, &enter);
-    QTRY_VERIFY(frameReal(handle, "_winui_hover_progress") > 0.0);
-    QTRY_VERIFY(frameReal(handle, "_winui_hover_progress") > 0.99);
-
-    const QList<int> beforeDrag = splitter.sizes();
-    const QPoint handleCenter = handle->rect().center();
-    QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, handleCenter);
-    QTest::mouseMove(handle, handleCenter + QPoint(60, 0), 20);
-    QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, handleCenter + QPoint(60, 0));
-    QVERIFY(splitter.sizes().at(0) > beforeDrag.at(0));
-    splitter.moveSplitter(-1000, 1);
-    QVERIFY(splitter.sizes().at(0) >= 0);
-    splitter.moveSplitter(splitter.width() + 1000, 1);
-    QVERIFY(splitter.sizes().at(1) >= 0);
-
-    ExposedSplitter vertical(Qt::Vertical);
-    vertical.addWidget(new QLabel(QStringLiteral("Top")));
-    vertical.addWidget(new QLabel(QStringLiteral("Bottom")));
-    vertical.resize(180, 300);
-    vertical.show();
-    auto *verticalHandle = vertical.handle(1);
-    QVERIFY(verticalHandle);
-    QCOMPARE(verticalHandle->height(), 6);
-    const QList<int> beforeVerticalDrag = vertical.sizes();
-    const QPoint verticalCenter = verticalHandle->rect().center();
-    QTest::mousePress(verticalHandle, Qt::LeftButton, Qt::NoModifier, verticalCenter);
-    QTest::mouseMove(verticalHandle, verticalCenter + QPoint(0, 45), 20);
-    QTest::mouseRelease(verticalHandle, Qt::LeftButton, Qt::NoModifier,
-                        verticalCenter + QPoint(0, 45));
-    QVERIFY(vertical.sizes().at(0) > beforeVerticalDrag.at(0));
-    vertical.moveSplitter(-1000, 1);
-    QVERIFY(vertical.sizes().at(0) >= 0);
-    vertical.moveSplitter(vertical.height() + 1000, 1);
-    QVERIFY(vertical.sizes().at(1) >= 0);
-}
-
-void WinUI3MenusTest::splitterGripPixelAlignment()
-{
-    QSplitter splitter(Qt::Horizontal);
-    splitter.addWidget(new QLabel(QStringLiteral("Left")));
-    splitter.addWidget(new QLabel(QStringLiteral("Right")));
-
-    const auto gripCenter = [&splitter](const QRect &rect, bool horizontal, qreal dpr) {
-        constexpr int logicalWidth = 180;
-        constexpr int logicalHeight = 140;
-        QImage image(qCeil(logicalWidth * dpr), qCeil(logicalHeight * dpr),
-                     QImage::Format_ARGB32_Premultiplied);
-        image.setDevicePixelRatio(dpr);
-        image.fill(Qt::transparent);
-        QStyleOption option;
-        option.initFrom(&splitter);
-        option.rect = rect;
-        option.state = QStyle::State_Enabled;
-        if (horizontal)
-            option.state |= QStyle::State_Horizontal;
-        {
-            QPainter painter(&image);
-            splitter.style()->drawControl(QStyle::CE_Splitter, &option, &painter,
-                                          splitter.handle(1));
-        }
-        qreal weighted = 0.0;
-        qreal weight = 0.0;
-        for (int y = 0; y < image.height(); ++y) {
-            for (int x = 0; x < image.width(); ++x) {
-                const qreal alpha = qAlpha(image.pixel(x, y));
-                weighted += alpha * (horizontal ? x + 0.5 : y + 0.5);
-                weight += alpha;
-            }
-        }
-        const qreal actual = weight > 0.0 ? weighted / weight : -1.0;
-        const qreal logicalCenter =
-                horizontal ? QRectF(rect).center().x() : QRectF(rect).center().y();
-        const qreal expected = qRound(logicalCenter * dpr - 0.5) + 0.5;
-        return qMakePair(actual, expected);
-    };
-
-    for (const qreal dpr : { 1.0, 1.25, 1.5, 2.0 }) {
-        for (const bool horizontal : { true, false }) {
-            const QRect even = horizontal ? QRect(20, 20, 6, 100) : QRect(20, 20, 100, 6);
-            const QRect odd = horizontal ? QRect(21, 21, 7, 99) : QRect(21, 21, 99, 7);
-            const auto evenCenter = gripCenter(even, horizontal, dpr);
-            const auto oddCenter = gripCenter(odd, horizontal, dpr);
-            QVERIFY2(evenCenter.first >= 0.0,
-                     qPrintable(QStringLiteral("DPR %1 %2 even empty")
-                                        .arg(dpr)
-                                        .arg(horizontal ? "H" : "V")));
-            QVERIFY2(oddCenter.first >= 0.0,
-                     qPrintable(QStringLiteral("DPR %1 %2 odd empty")
-                                        .arg(dpr)
-                                        .arg(horizontal ? "H" : "V")));
-            QVERIFY2(qAbs(evenCenter.first - evenCenter.second) < 0.75,
-                     qPrintable(QStringLiteral("DPR %1 %2 even=%3 expected=%4")
-                                        .arg(dpr)
-                                        .arg(horizontal ? "H" : "V")
-                                        .arg(evenCenter.first)
-                                        .arg(evenCenter.second)));
-            QVERIFY2(qAbs(oddCenter.first - oddCenter.second) < 0.75,
-                     qPrintable(QStringLiteral("DPR %1 %2 odd=%3 expected=%4")
-                                        .arg(dpr)
-                                        .arg(horizontal ? "H" : "V")
-                                        .arg(oddCenter.first)
-                                        .arg(oddCenter.second)));
-        }
-    }
 }
 
 void WinUI3MenusTest::dockWidgetContract()

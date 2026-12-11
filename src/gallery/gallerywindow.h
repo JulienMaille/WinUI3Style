@@ -20,6 +20,10 @@ public:
     explicit GalleryWindow(QWidget *parent = nullptr, bool captureMode = false);
     ~GalleryWindow() override;
     bool saveSnapshots(const QString &directory, const QString &backdrop = QStringLiteral("none"));
+    // Live-only fixture for issue #272: fill the splitter's left pane so its
+    // ghost scrollbar sits next to the splitter grip. Never used in capture
+    // mode, so approved snapshots stay byte-identical.
+    void showIssue272Fixture();
 
 protected:
     void changeEvent(QEvent *event) override;

@@ -49,6 +49,15 @@ int main(int argc, char *argv[])
                                       QStringLiteral("Backdrop type: none or mica."),
                                       QStringLiteral("type"), QStringLiteral("none"));
     parser.addOption(backdropOption);
+    QCommandLineOption issue272Option(
+            QStringLiteral("issue272"),
+            QStringLiteral("Live fixture: scrolled text view beside the splitter handle."));
+    parser.addOption(issue272Option);
+    QCommandLineOption issue272ShotOption(
+            QStringLiteral("issue272-shot"),
+            QStringLiteral("Save one preview PNG of the #272 fixture and exit."),
+            QStringLiteral("file"));
+    parser.addOption(issue272ShotOption);
     parser.process(application);
 
     if (parser.isSet(fontPixelSizeOption)) {
@@ -72,9 +81,22 @@ int main(int argc, char *argv[])
         QApplication::setCursorFlashTime(0);
     }
 
+    const bool issue272Preview = !captureMode && parser.isSet(issue272ShotOption);
     GalleryWindow window(nullptr, captureMode);
+    if (!captureMode && (parser.isSet(issue272Option) || issue272Preview))
+        window.showIssue272Fixture();
     window.resize(1180, 780);
     window.show();
+    if (issue272Preview) {
+        const QString path = parser.value(issue272ShotOption);
+        auto *shotTimer = new QTimer(&application);
+        shotTimer->setSingleShot(true);
+        QObject::connect(shotTimer, &QTimer::timeout, &application, [&window, path, &application] {
+            window.grab().save(path, "PNG");
+            application.quit();
+        });
+        shotTimer->start(600);
+    }
     if (captureMode) {
         // A persistent QTimer instead of QTimer::singleShot: the transient
         // single-shot timer can leave the dispatcher unable to deliver timers
