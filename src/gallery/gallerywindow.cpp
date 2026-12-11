@@ -32,6 +32,8 @@
 #include <QPlainTextEdit>
 #include <QScreen>
 #include <QScopeGuard>
+#include <QScrollArea>
+#include <QStringList>
 #include <QStandardItem>
 #include <QStandardItemModel>
 #include <QStyledItemDelegate>
@@ -217,6 +219,26 @@ GalleryWindow::GalleryWindow(QWidget *parent, bool captureMode)
 GalleryWindow::~GalleryWindow()
 {
     delete ui;
+}
+
+void GalleryWindow::showIssue272Fixture()
+{
+    // Issue #272 live repro: a scrolled QTextEdit immediately beside the
+    // QSplitter handle, so the ghost thumb and the grip can be compared in
+    // the same glance. The right pane stays short to keep the boundary clear.
+    QStringList lines;
+    for (int row = 1; row <= 80; ++row)
+        lines << tr("Line %1 — scroll to compare the thumb with the splitter grip.").arg(row);
+    ui->leftPane->setPlainText(lines.join(QLatin1Char('\n')));
+    ui->navigationList->setCurrentRow(ui->pages->indexOf(ui->dialogsPage));
+    QTimer::singleShot(0, this, [this] {
+        auto *area = qobject_cast<QScrollArea *>(ui->dialogsPage);
+        if (!area)
+            return;
+        const QPoint top = ui->splitterGroup->mapTo(ui->dialogsBody, QPoint());
+        if (area->verticalScrollBar())
+            area->verticalScrollBar()->setValue(qMax(0, top.y() - 20));
+    });
 }
 
 void GalleryWindow::changeEvent(QEvent *event)

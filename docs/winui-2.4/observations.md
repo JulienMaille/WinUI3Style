@@ -294,14 +294,22 @@ corner radius, semibold header, and (when checkable) the same animated 20 px
 CheckBox indicator. This is an explicit consistency extension, not presented as
 an upstream WinUI template.
 
-`QSplitter` and `QDockWidget` also have no direct WinUI equivalents. Their
-resize affordance uses a six-pixel interactive target with a centered one-pixel
-neutral stroke at rest, a two-pixel strong stroke on pointer-over, and a
-three-pixel accent stroke while pressed. Dock frames use the subtle card stroke;
-dock titles use the translucent layer fill, semibold body typography, and the
-same 8 px content inset as other Fluent surfaces. These are consistency
-extensions and are validated in both orientations through Qt's shared splitter
-and dock-separator painting path.
+`QSplitter` and `QDockWidget` also have no direct WinUI equivalents — the
+Splitter control proposal [microsoft-ui-xaml#5346](https://github.com/microsoft/microsoft-ui-xaml/issues/5346)
+is still open. Their resize affordance uses a six-pixel interactive target with
+a centered 1 px stroke at rest, a 2 px stroke on pointer-over, and a 3 px accent
+stroke while pressed. Issue #272: the grip must not reuse the ScrollBar thumb's
+`ControlStrongFillColorDefaultBrush`, or a splitter beside a scrolled text view
+renders an identical second hairline (both sampled #868686 in the report). The
+grip therefore uses `DividerStrokeColorDefaultBrush` at rest (`#0F000000` Light /
+`#15FFFFFF` Dark) and `ControlStrokeColorSecondaryBrush` on pointer-over
+(`#29000000` Light / `#18FFFFFF` Dark), both pinned in
+`Common_themeresources_any.xaml` at the manifest commit; press keeps
+`AccentFillColorDefaultBrush`. Dock frames use the subtle card stroke; dock
+titles use the translucent layer fill, semibold body typography, and the same
+8 px content inset as other Fluent surfaces. These are consistency extensions
+and are validated in both orientations through Qt's shared splitter and
+dock-separator painting path.
 
 Live text-AA measurement 2026-09-10 (Accent button, dark, 100%): the official
 Gallery composites neutral grayscale coverage (fringes #8685a5/#4e4d60 around a

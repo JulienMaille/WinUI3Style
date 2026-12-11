@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Splitter contracts split from tst_winui3menus.cpp to respect the 60 KB cap.
+#include <winui3style/winui3style.h>
+
+#include "../src/lib/winui3tokens_p.h"
+
+#include <QApplication>
+#include <QColor>
+#include <QCoreApplication>
+#include <QEvent>
+#include <QImage>
+#include <QLabel>
+#include <QPainter>
+#include <QRect>
+#include <QScrollBar>
+#include <QStyle>
+#include <QStyleOption>
+#include <QStyleOptionSlider>
+#include <QSplitter>
+#include <QTest>
+#include <QWidget>
+#include <QtMath>
+
+#include "winui3testhelpers.h"
+
+class WinUI3SplitterTest final : public QObject, private WinUI3StandardTestFixture
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void init();
+    void cleanup();
+    void splitterHandleContract();
+    void splitterGripPixelAlignment();
+    void splitterUsesDividerBrush();
+};
+
+void WinUI3SplitterTest::initTestCase()
+{
+    initializeStandardWinUI3TestStyle();
+}
+
+void WinUI3SplitterTest::init()
+{
+    resetStandardWinUI3TestStyle();
+}
+
+void WinUI3SplitterTest::cleanup()
+{
+    cleanupStandardWinUI3TestWidgets();
+}
+
+void WinUI3SplitterTest::splitterHandleContract()
+{
+    ExposedSplitter splitter(Qt::Horizontal);
+    splitter.addWidget(new QLabel(QStringLiteral("Left")));
+    splitter.addWidget(new QLabel(QStringLiteral("Right")));
+    splitter.resize(420, 120);
+    splitter.show();
+    auto *handle = splitter.handle(1);
+    QVERIFY(handle);
+    QCOMPARE(handle->width(), 6);
+
+    // The offscreen platform may report the synthetic cursor over a newly
+    // shown handle. Establish a known rest state before testing the explicit
+    // Enter transition; otherwise the controller can legitimately ignore a
+    // duplicate Enter and leave the frame registry at its initial value.
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(handle, &leave);
+    QTRY_VERIFY(frameReal(handle, "_winui_hover_progress") < 0.01);
+    QEvent enter(QEvent::Enter);
+    QCoreApplication::sendEvent(handle, &enter);
+    QTRY_VERIFY(frameReal(handle, "_winui_hover_progress") > 0.0);
+    QTRY_VERIFY(frameReal(handle, "_winui_hover_progress") > 0.99);
+
+    const QList<int> beforeDrag = splitter.sizes();
+    const QPoint handleCenter = handle->rect().center();
+    QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, handleCenter);
+    QTest::mouseMove(handle, handleCenter + QPoint(60, 0), 20);
+    QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, handleCenter + QPoint(60, 0));
+    QVERIFY(splitter.sizes().at(0) > beforeDrag.at(0));
+    splitter.moveSplitter(-1000, 1);
+    QVERIFY(splitter.sizes().at(0) >= 0);
+    splitter.moveSplitter(splitter.width() + 1000, 1);
+    QVERIFY(splitter.sizes().at(1) >= 0);
+
+    ExposedSplitter vertical(Qt::Vertical);
+    vertical.addWidget(new QLabel(QStringLiteral("Top")));
+    vertical.addWidget(new QLabel(QStringLiteral("Bottom")));
+    vertical.resize(180, 300);
+    vertical.show();
+    auto *verticalHandle = vertical.handle(1);
+    QVERIFY(verticalHandle);
+    QCOMPARE(verticalHandle->height(), 6);
+    const QList<int> beforeVerticalDrag = vertical.sizes();
+    const QPoint verticalCenter = verticalHandle->rect().center();
+    QTest::mousePress(verticalHandle, Qt::LeftButton, Qt::NoModifier, verticalCenter);
+    QTest::mouseMove(verticalHandle, verticalCenter + QPoint(0, 45), 20);
+    QTest::mouseRelease(verticalHandle, Qt::LeftButton, Qt::NoModifier,
+                        verticalCenter + QPoint(0, 45));
+    QVERIFY(vertical.sizes().at(0) > beforeVerticalDrag.at(0));
+    vertical.moveSplitter(-1000, 1);
+    QVERIFY(vertical.sizes().at(0) >= 0);
+    vertical.moveSplitter(vertical.height() + 1000, 1);
+    QVERIFY(vertical.sizes().at(1) >= 0);
+}
+
+void WinUI3SplitterTest::splitterGripPixelAlignment()
+{
+    QSplitter splitter(Qt::Horizontal);
+    splitter.addWidget(new QLabel(QStringLiteral("Left")));
+    splitter.addWidget(new QLabel(QStringLiteral("Right")));
+
+    const auto gripCenter = [&splitter](const QRect &rect, bool horizontal, qreal dpr) {
+        constexpr int logicalWidth = 180;
+        constexpr int logicalHeight = 140;
+        QImage image(qCeil(logicalWidth * dpr), qCeil(logicalHeight * dpr),
+                     QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(dpr);
+        image.fill(Qt::transparent);
+        QStyleOption option;
+        option.initFrom(&splitter);
+        option.rect = rect;
+        option.state = QStyle::State_Enabled;
+        if (horizontal)
+            option.state |= QStyle::State_Horizontal;
+        {
+            QPainter painter(&image);
+            splitter.style()->drawControl(QStyle::CE_Splitter, &option, &painter,
+                                          splitter.handle(1));
+        }
+        qreal weighted = 0.0;
+        qreal weight = 0.0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const qreal alpha = qAlpha(image.pixel(x, y));
+                weighted += alpha * (horizontal ? x + 0.5 : y + 0.5);
+                weight += alpha;
+            }
+        }
+        const qreal actual = weight > 0.0 ? weighted / weight : -1.0;
+        const qreal logicalCenter =
+                horizontal ? QRectF(rect).center().x() : QRectF(rect).center().y();
+        const qreal expected = qRound(logicalCenter * dpr - 0.5) + 0.5;
+        return qMakePair(actual, expected);
+    };
+
+    for (const qreal dpr : { 1.0, 1.25, 1.5, 2.0 }) {
+        for (const bool horizontal : { true, false }) {
+            const QRect even = horizontal ? QRect(20, 20, 6, 100) : QRect(20, 20, 100, 6);
+            const QRect odd = horizontal ? QRect(21, 21, 7, 99) : QRect(21, 21, 99, 7);
+            const auto evenCenter = gripCenter(even, horizontal, dpr);
+            const auto oddCenter = gripCenter(odd, horizontal, dpr);
+            QVERIFY2(evenCenter.first >= 0.0,
+                     qPrintable(QStringLiteral("DPR %1 %2 even empty")
+                                        .arg(dpr)
+                                        .arg(horizontal ? "H" : "V")));
+            QVERIFY2(oddCenter.first >= 0.0,
+                     qPrintable(QStringLiteral("DPR %1 %2 odd empty")
+                                        .arg(dpr)
+                                        .arg(horizontal ? "H" : "V")));
+            QVERIFY2(qAbs(evenCenter.first - evenCenter.second) < 0.75,
+                     qPrintable(QStringLiteral("DPR %1 %2 even=%3 expected=%4")
+                                        .arg(dpr)
+                                        .arg(horizontal ? "H" : "V")
+                                        .arg(evenCenter.first)
+                                        .arg(evenCenter.second)));
+            QVERIFY2(qAbs(oddCenter.first - oddCenter.second) < 0.75,
+                     qPrintable(QStringLiteral("DPR %1 %2 odd=%3 expected=%4")
+                                        .arg(dpr)
+                                        .arg(horizontal ? "H" : "V")
+                                        .arg(oddCenter.first)
+                                        .arg(oddCenter.second)));
+        }
+    }
+}
+
+void WinUI3SplitterTest::splitterUsesDividerBrush()
+{
+    // Issue #272: a QSplitter beside a scrolling text view showed two identical
+    // hairlines because the grip reused the ScrollBar thumb's
+    // ControlStrongFillColorDefaultBrush. Test the mechanism: the rendered
+    // splitter strokes stay on their pinned divider/control-stroke ramp and
+    // differ from the pinned thumb ink in both themes.
+    QSplitter splitter(Qt::Horizontal);
+    splitter.addWidget(new QLabel(QStringLiteral("Left")));
+    splitter.addWidget(new QLabel(QStringLiteral("Right")));
+    splitter.resize(420, 120);
+    splitter.show();
+    auto *handle = splitter.handle(1);
+    QVERIFY(handle);
+    QCOMPARE(handle->width(), 6);
+
+    QScrollBar bar(Qt::Vertical);
+    bar.setRange(0, 100);
+    bar.setPageStep(20);
+    bar.setValue(30);
+    bar.resize(12, 300);
+    bar.show();
+
+    const auto distance = [](const QColor &a, const QColor &b) {
+        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
+    };
+    const auto darkestInk = [&distance](const QImage &image, const QRect &band,
+                                        const QColor &background) {
+        QColor ink = background;
+        int strongest = -1;
+        for (int y = band.top(); y <= band.bottom(); ++y) {
+            for (int x = band.left(); x <= band.right(); ++x) {
+                const QColor pixel = image.pixelColor(x, y);
+                const int delta = distance(pixel, background);
+                if (delta > strongest) {
+                    strongest = delta;
+                    ink = pixel;
+                }
+            }
+        }
+        return ink;
+    };
+
+    for (const WinUI3::ThemeMode theme : { WinUI3::ThemeMode::Light, WinUI3::ThemeMode::Dark }) {
+        qobject_cast<WinUI3::Style *>(QApplication::style())->setThemeMode(theme);
+        const WinUI3::Private::Tokens t = WinUI3::Private::tokens(handle->palette());
+        QCOMPARE(t.splitterStroke, t.dark ? QColor(255, 255, 255, 21) : QColor(0, 0, 0, 15));
+        QCOMPARE(t.splitterStrokeHover, t.dark ? QColor(255, 255, 255, 24) : QColor(0, 0, 0, 41));
+        QCOMPARE(t.strokeStrong.alpha(), t.dark ? 139 : 114);
+
+        const QColor background = handle->palette().color(QPalette::Window);
+        const auto renderGrip = [&](qreal hover) {
+            setFrame(handle, "_winui_hover_progress", hover);
+            setFrame(handle, "_winui_press_progress", 0.0);
+            QImage image(40, 130, QImage::Format_ARGB32_Premultiplied);
+            image.fill(background);
+            QStyleOption option;
+            option.initFrom(handle);
+            option.rect = QRect(10, 15, 6, 100);
+            option.state = QStyle::State_Enabled | QStyle::State_Horizontal;
+            QPainter painter(&image);
+            handle->style()->drawControl(QStyle::CE_Splitter, &option, &painter, handle);
+            return image;
+        };
+        const QRect band(11, 20, 4, 90);
+        const QColor restInk = darkestInk(renderGrip(0.0), band, background);
+        const QColor hoverInk = darkestInk(renderGrip(1.0), band, background);
+
+        setFrame(&bar, "_winui_hover_progress", 0.0);
+        QStyleOptionSlider scroll;
+        scroll.initFrom(&bar);
+        scroll.orientation = bar.orientation();
+        scroll.minimum = bar.minimum();
+        scroll.maximum = bar.maximum();
+        scroll.sliderPosition = bar.sliderPosition();
+        scroll.sliderValue = bar.value();
+        scroll.pageStep = bar.pageStep();
+        scroll.upsideDown = false;
+        const QRect thumb = bar.style()->subControlRect(QStyle::CC_ScrollBar, &scroll,
+                                                        QStyle::SC_ScrollBarSlider, &bar);
+        QCOMPARE(thumb.width(), 12);
+        const QColor barInk = darkestInk(
+                bar.grab().toImage(),
+                QRect(thumb.left(), thumb.center().y() - 10, thumb.width(), 20), background);
+
+        const QString themeName =
+                theme == WinUI3::ThemeMode::Dark ? QStringLiteral("Dark") : QStringLiteral("Light");
+        QVERIFY2(distance(restInk, barInk) > 24,
+                 qPrintable(QStringLiteral("%1 rest splitter %2 vs thumb %3")
+                                    .arg(themeName, restInk.name(), barInk.name())));
+        QVERIFY2(distance(hoverInk, barInk) > 24,
+                 qPrintable(QStringLiteral("%1 hover splitter %2 vs thumb %3")
+                                    .arg(themeName, hoverInk.name(), barInk.name())));
+    }
+}
+
+QTEST_MAIN(WinUI3SplitterTest)
+#include "tst_winui3splitters.moc"

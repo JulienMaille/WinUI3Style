@@ -1571,7 +1571,12 @@ bool drawViewControl(const Style *style, QStyle::ControlElement element, const Q
                                      option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
         const qreal press =
                 progress(widget, pressProperty, option->state & QStyle::State_Sunken ? 1.0 : 0.0);
-        QColor color = mix(t.stroke, t.strokeStrong, hover);
+        // Issue #272: there is no WinUI Splitter template (microsoft-ui-xaml
+        // #5346 is still open), so this consistency extension stays on the
+        // pinned divider/control-stroke ramp. The ScrollBar thumb owns
+        // ControlStrongFillColorDefaultBrush; reusing it here made a splitter
+        // beside a scrolled text view render as an identical second hairline.
+        QColor color = mix(t.splitterStroke, t.splitterStrokeHover, hover);
         color = mix(color, t.accentFill, press);
         const qreal thickness = 1.0 + hover + press;
         const bool horizontal = option->state & QStyle::State_Horizontal;

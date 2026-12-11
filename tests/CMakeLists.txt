@@ -254,6 +254,17 @@ if(WINUI3STYLE_BUILD_PLUGIN)
     add_dependencies(winui3style_scrollbar_tests winui3styleplugin)
 endif()
 
+# Splitter grip geometry, interaction and brush contracts, split out of
+# tst_winui3menus.cpp to respect the 60 KB per-binary size ratchet.
+add_executable(winui3style_splitter_tests tst_winui3splitters.cpp)
+target_include_directories(winui3style_splitter_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/lib)
+target_link_libraries(winui3style_splitter_tests PRIVATE
+    WinUI3::Widgets Qt${QT_VERSION_MAJOR}::Test Qt${QT_VERSION_MAJOR}::Widgets)
+if(WINUI3STYLE_BUILD_PLUGIN)
+    add_dependencies(winui3style_splitter_tests winui3styleplugin)
+endif()
+
 # DataGrid-like table header + sort indicator contracts (60 KB cap: views has
 # no headroom). Same shape as winui3style_scrollbarcard_tests: links the
 # public library plus Qt Test/Widgets, resolves the trailing-column seam in
@@ -523,6 +534,7 @@ set(_winui3style_linked_test_targets
         winui3style_calendarheader_tests
         winui3style_calendarsurface_tests
         winui3style_scrollbarcard_tests
+        winui3style_splitter_tests
         winui3style_tableheader_tests
         winui3style_micabackdrop_tests
         winui3style_micatheme_tests
@@ -647,6 +659,8 @@ add_test(NAME winui3style_scrollbarcard_unit
          COMMAND winui3style_scrollbarcard_tests)
 add_test(NAME winui3style_scrollbar_unit
          COMMAND winui3style_scrollbar_tests)
+add_test(NAME winui3style_splitter_unit
+         COMMAND winui3style_splitter_tests)
 add_test(NAME winui3style_tableheader_unit
          COMMAND winui3style_tableheader_tests)
 add_test(NAME winui3style_rubberband_unit
@@ -845,7 +859,7 @@ set(_winui3style_dpi_cases
     "winui3style_views_tests:dpiGeometry,dpiHitTestContracts"
     "winui3style_toggles_tests:radioDotDpiGeometry"
     "winui3style_buttons_tests:toolbarButtonCornerSymmetry"
-    "winui3style_menus_tests:splitterGripPixelAlignment"
+    "winui3style_splitter_tests:splitterGripPixelAlignment"
     "winui3style_interaction_tests:settingsCardInteractiveFrames"
     "winui3style_navigation_tests:navigationInteractiveFrames")
 foreach(_level IN ITEMS 100 125 150 200)
@@ -864,7 +878,7 @@ foreach(_level IN ITEMS 100 125 150 200)
             winui3style_views_tests
             winui3style_toggles_tests
             winui3style_buttons_tests
-            winui3style_menus_tests
+            winui3style_splitter_tests
             winui3style_interaction_tests
             winui3style_navigation_tests)
         set_tests_properties(winui3style_dpi_${_level}_${_dpi_target} PROPERTIES
@@ -879,7 +893,7 @@ foreach(_pair IN ITEMS "100:1" "125:1.25" "150:1.5" "200:2")
             winui3style_views_tests
             winui3style_toggles_tests
             winui3style_buttons_tests
-            winui3style_menus_tests
+            winui3style_splitter_tests
             winui3style_interaction_tests
             winui3style_navigation_tests)
         set_tests_properties(winui3style_dpi_${_level}_${_dpi_target} PROPERTIES
