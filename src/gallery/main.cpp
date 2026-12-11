@@ -58,6 +58,10 @@ int main(int argc, char *argv[])
             QStringLiteral("Save one preview PNG of the #272 fixture and exit."),
             QStringLiteral("file"));
     parser.addOption(issue272ShotOption);
+    QCommandLineOption graphicsViewOption(
+            QStringLiteral("graphicsview"),
+            QStringLiteral("Live fixture: QGraphicsView bare and card-hosted viewports."));
+    parser.addOption(graphicsViewOption);
     parser.process(application);
 
     if (parser.isSet(fontPixelSizeOption)) {
@@ -85,6 +89,8 @@ int main(int argc, char *argv[])
     GalleryWindow window(nullptr, captureMode);
     if (!captureMode && (parser.isSet(issue272Option) || issue272Preview))
         window.showIssue272Fixture();
+    if (!captureMode && parser.isSet(graphicsViewOption))
+        window.showGraphicsViewFixture();
     window.resize(1180, 780);
     window.show();
     if (issue272Preview) {

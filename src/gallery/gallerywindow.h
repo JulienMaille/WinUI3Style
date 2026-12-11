@@ -24,6 +24,10 @@ public:
     // ghost scrollbar sits next to the splitter grip. Never used in capture
     // mode, so approved snapshots stay byte-identical.
     void showIssue272Fixture();
+    // Live-only QGraphicsView fixture: bare viewport beside a card-hosted
+    // viewport, with a Mica toggle. Scene items stay Qt-owned; only the
+    // viewport chrome and mapped scrollbars are under test.
+    void showGraphicsViewFixture();
 
 protected:
     void changeEvent(QEvent *event) override;
