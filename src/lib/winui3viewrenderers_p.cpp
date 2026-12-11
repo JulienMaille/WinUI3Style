@@ -425,9 +425,12 @@ bool drawWidgetBackdropPrimitive(const Style *style, const QStyleOption *option,
         return true;
     }
 
-    // PE_Widget's background contract is handled by QWidget's own autofill
-    // and palette machinery. Consume its no-op style primitive here so this
-    // covered path does not depend on a base-style fallback.
+    // PE_Widget's background contract: autofilled widgets keep Qt's own
+    // erase path, but a WA_StyledBackground widget without autofill relies
+    // on the style alone (Designer gradient-editor defect: its preset list
+    // showed backing-store garbage). Fill the widget's background role.
+    if (widget && widget->testAttribute(Qt::WA_StyledBackground) && !widget->autoFillBackground())
+        painter->fillRect(option->rect, widget->palette().color(widget->backgroundRole()));
     return true;
 }
 

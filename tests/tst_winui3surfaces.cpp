@@ -59,6 +59,7 @@ private slots:
     void contentLayerSurfacePredicate();
     void backdropButtonRepaintDoesNotAccumulate();
     void backdropSliderInsideOpaqueCardKeepsCardFill();
+    void styledBackgroundWidgetFillsBackgroundRoleColor();
     void backdropSliderRepaintDoesNotAccumulate();
     void backdropComboRepaintDoesNotAccumulate();
     void islandScrollPostsFullViewportRepaint();
@@ -278,6 +279,40 @@ void WinUI3SurfacesTest::backdropSliderInsideOpaqueCardKeepsCardFill()
     }
     // Geometry assert: groove still paints (non-card pixels changed).
     QVERIFY(frame != QImage(frame.size(), QImage::Format_ARGB32_Premultiplied));
+}
+
+void WinUI3SurfacesTest::styledBackgroundWidgetFillsBackgroundRoleColor()
+{
+    // Designer gradient-editor defect: a WA_StyledBackground widget without
+    // autofill (the preset list viewport) showed repeating backing-store
+    // garbage because the PE_Widget fallback painted nothing. The style owns
+    // the background for such widgets and must fill the background role.
+    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
+    QVERIFY(style);
+    QWidget widget;
+    widget.setAttribute(Qt::WA_StyledBackground, true);
+    widget.setAutoFillBackground(false);
+    QPalette palette = widget.palette();
+    palette.setColor(QPalette::Base, QColor(17, 34, 51));
+    palette.setColor(QPalette::Window, QColor(243, 243, 243));
+    widget.setPalette(palette);
+    widget.setBackgroundRole(QPalette::Base);
+    QCOMPARE(widget.backgroundRole(), QPalette::Base);
+    widget.resize(120, 80);
+    // Draw the primitive directly (grab() autofills and would mask the gap):
+    // a StyledBackground widget without autofill relies on PE_Widget alone.
+    const QColor sentinel(255, 0, 255);
+    QImage frame(widget.size(), QImage::Format_ARGB32_Premultiplied);
+    frame.fill(sentinel);
+    QStyleOption option;
+    option.initFrom(&widget);
+    option.rect = widget.rect();
+    {
+        QPainter painter(&frame);
+        style->drawPrimitive(QStyle::PE_Widget, &option, &painter, &widget);
+    }
+    QCOMPARE(frame.pixelColor(60, 40), palette.color(QPalette::Base));
+    QCOMPARE(frame.pixelColor(4, 4), palette.color(QPalette::Base));
 }
 
 void WinUI3SurfacesTest::backdropSliderRepaintDoesNotAccumulate()

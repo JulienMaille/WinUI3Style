@@ -267,7 +267,9 @@ void WinUI3AppPaletteTest::proxyStylePolishTintReachesCheckboxAndDefaultButton()
     const auto checkTokens = WinUI3::Private::tokens(checkBox.palette());
     const QImage checkImage = checkBox.grab().toImage();
     const QColor checkPixel = checkImage.pixelColor(6, 6);
-    QCOMPARE(checkTokens.accentFill, Tint);
+    // AccentFill is the WinUI ramp tint of the Highlight override (Dark1 in
+    // Light), never the raw tint itself.
+    QCOMPARE(checkTokens.accentFill, WinUI3::Private::mix(Tint, QColor(Qt::black), 0.18));
     QVERIFY2(colorDistance(checkPixel, checkTokens.accentFill) <= 12,
              qPrintable(QStringLiteral("checked checkbox fill %1 did not use palette accent %2")
                                 .arg(checkPixel.name(), checkTokens.accentFill.name())));
@@ -279,7 +281,7 @@ void WinUI3AppPaletteTest::proxyStylePolishTintReachesCheckboxAndDefaultButton()
     const auto buttonTokens = WinUI3::Private::tokens(button.palette());
     const QImage buttonImage = button.grab().toImage();
     const QColor buttonPixel = buttonImage.pixelColor(4, 20);
-    QCOMPARE(buttonTokens.accentFill, Tint);
+    QCOMPARE(buttonTokens.accentFill, WinUI3::Private::mix(Tint, QColor(Qt::black), 0.18));
     QVERIFY2(colorDistance(buttonPixel, buttonTokens.accentFill) <= 12,
              qPrintable(QStringLiteral("default button fill %1 did not use palette accent %2")
                                 .arg(buttonPixel.name(), buttonTokens.accentFill.name())));
