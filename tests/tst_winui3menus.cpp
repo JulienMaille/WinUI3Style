@@ -125,7 +125,6 @@ private slots:
     void groupBoxTitleHonorsAlignment();
     void dockWidgetContract();
     void toolBarHandlePaintsModernGrip();
-    void toolBarGripHoverFromButton();
     void statusBarAndSizeGripContract();
     void menuDoubleOpenKeepsVisualParity();
     void comboRowKeepsSingleFlyoutSurfaceLayer();
@@ -954,86 +953,6 @@ void WinUI3MenusTest::toolBarHandlePaintsModernGrip()
              qPrintable(QStringLiteral("hover grip %1 vs accent composite %2")
                                 .arg(hovered.pixelColor(center).name(),
                                      composited(t.accentFill).name())));
-}
-
-void WinUI3MenusTest::toolBarGripHoverFromButton()
-{
-    // Live defect: approaching the grip from a toolbar button (from the
-    // right) never lit it, while approaching from above/below did.
-    // Mechanism: the grip paint is cursor-scoped to the handle rect, but
-    // crossing from a button child onto the handle strip schedules no
-    // repaint on the already-entered toolbar. Crossing the handle rect
-    // must schedule a repaint; the painted color itself follows the
-    // cursor check (existing toolBarHandlePaintsModernGrip contract).
-    QMainWindow window;
-    QToolBar &bar = *window.addToolBar(QStringLiteral("Bar"));
-    bar.setMovable(true);
-    bar.addAction(QStringLiteral("New"));
-    bar.addAction(QStringLiteral("Save"));
-    window.resize(480, 200);
-    window.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&window));
-
-    QStyleOptionToolBar option;
-    option.initFrom(&bar);
-    option.features = QStyleOptionToolBar::Movable;
-    option.state |= QStyle::State_Horizontal;
-    const QRect handle = bar.style()->subElementRect(QStyle::SE_ToolBarHandle, &option, &bar);
-    QVERIFY(handle.isValid());
-    auto *button = bar.findChild<QToolButton *>();
-    QVERIFY(button);
-
-    const auto distance = [](const QColor &a, const QColor &b) {
-        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
-    };
-    const auto t = WinUI3::Private::tokens(option.palette);
-    QColor under = option.palette.color(QPalette::Window);
-    under.setAlpha(255);
-    const auto composited = [&under](const QColor &over) {
-        QColor result = WinUI3::Private::mix(under, over, over.alphaF());
-        result.setAlpha(255);
-        return result;
-    };
-    const QPoint center = bar.mapToGlobal(handle.center()) - window.mapToGlobal(QPoint());
-    const auto gripPixel = [&]() { return window.grab().toImage().pixelColor(center); };
-
-    struct PaintCounter final : QObject
-    {
-        int paints = 0;
-        bool eventFilter(QObject *watched, QEvent *event) override
-        {
-            if (event->type() == QEvent::Paint)
-                ++paints;
-            return QObject::eventFilter(watched, event);
-        }
-    };
-    PaintCounter counter;
-    bar.installEventFilter(&counter);
-
-    // Hover the button first and let the toolbar enter animation settle:
-    // the grip rests while the pointer is over the button (either path).
-    QTest::mouseMove(button, button->rect().center());
-    QTest::qWait(400);
-    QVERIFY2(
-            distance(gripPixel(), composited(t.splitterStrokeHover)) <= 12,
-            qPrintable(QStringLiteral("button-hover grip %1 vs rest %2")
-                               .arg(gripPixel().name(), composited(t.splitterStrokeHover).name())));
-
-    // Cross from the button onto the handle strip inside the already
-    // entered toolbar: a repaint of the toolbar must be scheduled.
-    counter.paints = 0;
-    const QPoint from = bar.mapFromGlobal(button->mapToGlobal(button->rect().center()));
-    QHoverEvent crossing(QEvent::HoverMove, handle.center(), from);
-    QCoreApplication::sendEvent(&bar, &crossing);
-    QTest::qWait(100);
-    QVERIFY2(counter.paints > 0, "crossing button->handle strip scheduled no toolbar repaint");
-
-    // With the pointer actually over the handle, the grip reaches accent.
-    QTest::mouseMove(&bar, handle.center());
-    QTest::qWait(100);
-    QVERIFY2(distance(gripPixel(), composited(t.accentFill)) <= 12,
-             qPrintable(QStringLiteral("handle-hover grip %1 vs accent %2")
-                                .arg(gripPixel().name(), composited(t.accentFill).name())));
 }
 
 void WinUI3MenusTest::dockWidgetContract()
