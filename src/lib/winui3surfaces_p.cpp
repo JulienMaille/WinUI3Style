@@ -59,6 +59,19 @@ constexpr auto backdropSurfaceStyledBackgroundProperty =
         "_winui_backdrop_surface_styled_background";
 constexpr auto backdropSurfaceOpaquePaintProperty = "_winui_backdrop_surface_opaque_paint";
 
+// Palette writes below deliver PaletteChange synchronously, and a handler
+// may delete later entries in a subtree snapshot. Snapshot as QPointer and
+// skip the dead ones (same precedent as setBackdropPalette's own snapshot).
+template <typename T>
+QList<QPointer<T>> guardedSnapshot(const QList<T *> &widgets)
+{
+    QList<QPointer<T>> snapshot;
+    snapshot.reserve(widgets.size());
+    for (T *widget : widgets)
+        snapshot.append(widget);
+    return snapshot;
+}
+
 } // namespace
 
 void remember(QWidget *widget, const char *property, const QVariant &value)
@@ -247,20 +260,21 @@ void makeChromeSurfacesTransparent(QWidget *window)
     // tree yields first, leaving the real menuBar opaque over the material.
     // In-card samples are skipped: they sit on the card's veiled fill
     // (recipe 1), so transparentizing them would punch the card to alpha 0.
-    for (QMenuBar *menuBar : window->findChildren<QMenuBar *>()) {
-        if (insideOpaqueCard(menuBar))
+    for (const QPointer<QMenuBar> &menuBar : guardedSnapshot(window->findChildren<QMenuBar *>())) {
+        if (!menuBar || insideOpaqueCard(menuBar.data()))
             continue;
-        transparentizeSurface(menuBar);
+        transparentizeSurface(menuBar.data());
     }
-    for (QToolBar *toolBar : window->findChildren<QToolBar *>()) {
-        if (insideOpaqueCard(toolBar))
+    for (const QPointer<QToolBar> &toolBar : guardedSnapshot(window->findChildren<QToolBar *>())) {
+        if (!toolBar || insideOpaqueCard(toolBar.data()))
             continue;
-        transparentizeSurface(toolBar);
+        transparentizeSurface(toolBar.data());
     }
-    for (QStatusBar *statusBar : window->findChildren<QStatusBar *>()) {
-        if (insideOpaqueCard(statusBar))
+    for (const QPointer<QStatusBar> &statusBar :
+         guardedSnapshot(window->findChildren<QStatusBar *>())) {
+        if (!statusBar || insideOpaqueCard(statusBar.data()))
             continue;
-        transparentizeSurface(statusBar);
+        transparentizeSurface(statusBar.data());
     }
 }
 
@@ -270,14 +284,18 @@ void restoreChromeSurfaces(QWidget *window)
         return;
     // Restore the saved recipe, even if the application has since reparented
     // a bar into a card. Never-armed bars are already a no-op.
-    for (QMenuBar *menuBar : window->findChildren<QMenuBar *>()) {
-        restoreTransparentizedSurface(menuBar);
+    for (const QPointer<QMenuBar> &menuBar : guardedSnapshot(window->findChildren<QMenuBar *>())) {
+        if (menuBar)
+            restoreTransparentizedSurface(menuBar.data());
     }
-    for (QToolBar *toolBar : window->findChildren<QToolBar *>()) {
-        restoreTransparentizedSurface(toolBar);
+    for (const QPointer<QToolBar> &toolBar : guardedSnapshot(window->findChildren<QToolBar *>())) {
+        if (toolBar)
+            restoreTransparentizedSurface(toolBar.data());
     }
-    for (QStatusBar *statusBar : window->findChildren<QStatusBar *>()) {
-        restoreTransparentizedSurface(statusBar);
+    for (const QPointer<QStatusBar> &statusBar :
+         guardedSnapshot(window->findChildren<QStatusBar *>())) {
+        if (statusBar)
+            restoreTransparentizedSurface(statusBar.data());
     }
 }
 
@@ -495,12 +513,16 @@ void reconvergeSurfaceForBackdrop(QWidget *widget)
     // chain (including the partial in-card viewport arm) without a later
     // child restore undoing it.
     restoreTransparentizedForBackdrop(widget);
-    const QList<QWidget *> subtree = widget->findChildren<QWidget *>();
-    for (QWidget *child : subtree)
-        restoreTransparentizedForBackdrop(child);
+    const QList<QPointer<QWidget>> subtree = guardedSnapshot(widget->findChildren<QWidget *>());
+    for (const QPointer<QWidget> &child : subtree) {
+        if (child)
+            restoreTransparentizedForBackdrop(child.data());
+    }
     armPolishedSurfaceForBackdrop(widget);
-    for (QWidget *child : subtree)
-        armPolishedSurfaceForBackdrop(child);
+    for (const QPointer<QWidget> &child : subtree) {
+        if (child)
+            armPolishedSurfaceForBackdrop(child.data());
+    }
 }
 
 // Generic container links under one scope (island or shell): QTabWidget
@@ -508,35 +530,45 @@ void reconvergeSurfaceForBackdrop(QWidget *widget)
 // design via the helper gate. One definition for sync and restore.
 void syncContainerLinks(QWidget *scope)
 {
-    for (QTabWidget *tabs : scope->findChildren<QTabWidget *>()) {
-        transparentizeBareContainer(tabs);
+    for (const QPointer<QTabWidget> &tabs : guardedSnapshot(scope->findChildren<QTabWidget *>())) {
+        if (!tabs)
+            continue;
+        transparentizeBareContainer(tabs.data());
         if (QWidget *pane = tabs->widget(tabs->currentIndex()))
             transparentizeBareContainer(pane);
     }
-    if (QWidget *dockHost = scope->findChild<QWidget *>(QStringLiteral("dockHost"))) {
-        for (QFrame *frame : dockHost->findChildren<QFrame *>())
-            transparentizeBareContainer(frame);
+    if (QPointer<QWidget> dockHost = scope->findChild<QWidget *>(QStringLiteral("dockHost"));
+        dockHost) {
+        for (const QPointer<QFrame> &frame : guardedSnapshot(dockHost->findChildren<QFrame *>())) {
+            if (frame)
+                transparentizeBareContainer(frame.data());
+        }
     }
-    for (QFrame *frame : scope->findChildren<QFrame *>()) {
-        if (frame->frameShape() == QFrame::StyledPanel)
-            transparentizeBareContainer(frame);
+    for (const QPointer<QFrame> &frame : guardedSnapshot(scope->findChildren<QFrame *>())) {
+        if (frame && frame->frameShape() == QFrame::StyledPanel)
+            transparentizeBareContainer(frame.data());
     }
 }
 
 void restoreContainerLinks(QWidget *scope)
 {
-    for (QTabWidget *tabs : scope->findChildren<QTabWidget *>()) {
-        restoreBareContainer(tabs);
+    for (const QPointer<QTabWidget> &tabs : guardedSnapshot(scope->findChildren<QTabWidget *>())) {
+        if (!tabs)
+            continue;
+        restoreBareContainer(tabs.data());
         for (int index = 0; index < tabs->count(); ++index)
             restoreBareContainer(tabs->widget(index));
     }
-    if (QWidget *dockHost = scope->findChild<QWidget *>(QStringLiteral("dockHost"))) {
-        for (QFrame *frame : dockHost->findChildren<QFrame *>())
-            restoreBareContainer(frame);
+    if (QPointer<QWidget> dockHost = scope->findChild<QWidget *>(QStringLiteral("dockHost"));
+        dockHost) {
+        for (const QPointer<QFrame> &frame : guardedSnapshot(dockHost->findChildren<QFrame *>())) {
+            if (frame)
+                restoreBareContainer(frame.data());
+        }
     }
-    for (QFrame *frame : scope->findChildren<QFrame *>()) {
-        if (frame->frameShape() == QFrame::StyledPanel)
-            restoreBareContainer(frame);
+    for (const QPointer<QFrame> &frame : guardedSnapshot(scope->findChildren<QFrame *>())) {
+        if (frame && frame->frameShape() == QFrame::StyledPanel)
+            restoreBareContainer(frame.data());
     }
 }
 
@@ -549,9 +581,9 @@ void syncContentSurfacesForBackdrop(QWidget *window)
     // child control can never punch through an opaque island. A content
     // island that is itself already transparent keeps walking the gate in
     // paintsDirectlyOnBackdrop instead of disabling clears.
-    const QList<QWidget *> islands = window->findChildren<QWidget *>();
-    for (QWidget *island : islands) {
-        if (!isContentLayerSurface(island->property(Style::SurfaceProperty)))
+    const QList<QPointer<QWidget>> islands = guardedSnapshot(window->findChildren<QWidget *>());
+    for (const QPointer<QWidget> &island : islands) {
+        if (!island || !isContentLayerSurface(island->property(Style::SurfaceProperty)))
             continue;
         // The area frame, its viewport, and its container widget are one
         // visual surface with the island: without the chain the
@@ -560,19 +592,22 @@ void syncContentSurfacesForBackdrop(QWidget *window)
         // Scroll areas and viewports are armed, not skipped: the queued
         // guard repaint covers their blit smear, and the toggle-off restore
         // below returns every link.
-        for (QAbstractScrollArea *area : island->findChildren<QAbstractScrollArea *>())
-            transparentizeScrollChain(area);
-        if (auto *islandArea = qobject_cast<QAbstractScrollArea *>(island))
+        for (const QPointer<QAbstractScrollArea> &area :
+             guardedSnapshot(island->findChildren<QAbstractScrollArea *>())) {
+            if (area)
+                transparentizeScrollChain(area.data());
+        }
+        if (auto *islandArea = qobject_cast<QAbstractScrollArea *>(island.data()))
             guardIslandScrollArea(islandArea);
         // Generic container links under the island (plain dockHost frames,
         // bare StyledPanel links): same recipe so they stop banding over the
         // live material. Cards keep their fill by design — that now includes
         // the QTabWidget pane/pages (gated out inside the helper), whose
         // PE_FrameTabWidget lays the veiled card tone.
-        syncContainerLinks(island);
-        if (island->palette().color(QPalette::Window).alpha() == 0)
+        syncContainerLinks(island.data());
+        if (!island || island->palette().color(QPalette::Window).alpha() == 0)
             continue;
-        transparentizeSurface(island);
+        transparentizeSurface(island.data());
     }
     // Left shell (centralWidget, navigationPanel): not opt-in islands, but
     // they paint PE_Widget straight onto the live material through the
@@ -581,16 +616,23 @@ void syncContentSurfacesForBackdrop(QWidget *window)
     // the opaque frame until a resize reallocates (aliased "Mica backdrop"
     // label, incomplete left Mica background). Toggle-off restore below
     // returns every link (restore is a no-op for never-transparentized).
-    if (auto *central = window->findChild<QWidget *>(QStringLiteral("centralWidget"))) {
-        transparentizeForBackdrop(central);
-        if (auto *nav = central->findChild<QWidget *>(QStringLiteral("navigationPanel")))
-            transparentizeForBackdrop(nav);
+    if (QPointer<QWidget> central = window->findChild<QWidget *>(QStringLiteral("centralWidget"));
+        central) {
+        transparentizeForBackdrop(central.data());
+        if (QPointer<QWidget> nav =
+                    central->findChild<QWidget *>(QStringLiteral("navigationPanel"));
+            nav) {
+            transparentizeForBackdrop(nav.data());
+        }
         // Bare scroll areas under the shell (navigationList and friends):
         // not under any opted-in island, so the loop above never visits
         // them. Same scrolled-chain recipe with the blit guard on each area.
-        for (QAbstractScrollArea *area : central->findChildren<QAbstractScrollArea *>())
-            transparentizeScrollChain(area);
-        syncContainerLinks(central);
+        for (const QPointer<QAbstractScrollArea> &area :
+             guardedSnapshot(central->findChildren<QAbstractScrollArea *>())) {
+            if (area)
+                transparentizeScrollChain(area.data());
+        }
+        syncContainerLinks(central.data());
     }
 }
 
@@ -608,30 +650,40 @@ void restoreContentSurfacesForBackdrop(QWidget *window)
 {
     if (!window)
         return;
-    const QList<QWidget *> islands = window->findChildren<QWidget *>();
-    for (QWidget *island : islands) {
-        if (!isContentLayerSurface(island->property(Style::SurfaceProperty)))
+    const QList<QPointer<QWidget>> islands = guardedSnapshot(window->findChildren<QWidget *>());
+    for (const QPointer<QWidget> &island : islands) {
+        if (!island || !isContentLayerSurface(island->property(Style::SurfaceProperty)))
             continue;
         // The restore helper returns early for never-transparentized islands,
         // and leaves the style's pre-polish snapshots intact for unpolish.
-        restoreBackdropSurface(island);
+        restoreBackdropSurface(island.data());
+        if (!island)
+            continue;
         // The sync above transparentized the scrolled chain alongside the
         // island: restore every link the same way (each restore is a no-op
         // for widgets that were never transparentized).
-        const QList<QAbstractScrollArea *> areas = island->findChildren<QAbstractScrollArea *>();
-        for (QAbstractScrollArea *area : areas)
-            restoreScrollChain(area);
-        restoreContainerLinks(island);
+        for (const QPointer<QAbstractScrollArea> &area :
+             guardedSnapshot(island->findChildren<QAbstractScrollArea *>())) {
+            if (area)
+                restoreScrollChain(area.data());
+        }
+        restoreContainerLinks(island.data());
     }
     // Shell links transparentized by the sync above (no-ops if never armed).
-    if (auto *central = window->findChild<QWidget *>(QStringLiteral("centralWidget"))) {
-        restoreBackdropSurface(central);
-        if (auto *nav = central->findChild<QWidget *>(QStringLiteral("navigationPanel"))) {
-            restoreBackdropSurface(nav);
+    if (QPointer<QWidget> central = window->findChild<QWidget *>(QStringLiteral("centralWidget"));
+        central) {
+        restoreBackdropSurface(central.data());
+        if (QPointer<QWidget> nav =
+                    central->findChild<QWidget *>(QStringLiteral("navigationPanel"));
+            nav) {
+            restoreBackdropSurface(nav.data());
         }
-        for (QAbstractScrollArea *area : central->findChildren<QAbstractScrollArea *>())
-            restoreScrollChain(area);
-        restoreContainerLinks(central);
+        for (const QPointer<QAbstractScrollArea> &area :
+             guardedSnapshot(central->findChildren<QAbstractScrollArea *>())) {
+            if (area)
+                restoreScrollChain(area.data());
+        }
+        restoreContainerLinks(central.data());
     }
 }
 
@@ -640,9 +692,27 @@ void guardIslandScrollArea(QAbstractScrollArea *area)
     if (!area || !area->viewport())
         return;
     constexpr auto guardProperty = "_winui_island_scroll_guard";
-    if (area->property(guardProperty).isValid())
+    constexpr auto verticalBarProperty = "_winui_island_guard_vbar";
+    constexpr auto horizontalBarProperty = "_winui_island_guard_hbar";
+    QScrollBar *verticalBar = area->verticalScrollBar();
+    QScrollBar *horizontalBar = area->horizontalScrollBar();
+    // Re-arm when the bars were replaced (setVerticalScrollBar()): the
+    // stored pointers no longer match, so reconnect below. Stale
+    // connections to a replaced-but-alive bar only re-fire schedule(),
+    // which the pending flag coalesces. A null bar at arm time leaves the
+    // guard bit unset, so a later arm (polish) retries it.
+    const bool barsMatch = area->property(verticalBarProperty).value<quintptr>()
+                    == reinterpret_cast<quintptr>(verticalBar)
+            && area->property(horizontalBarProperty).value<quintptr>()
+                    == reinterpret_cast<quintptr>(horizontalBar);
+    if (area->property(guardProperty).isValid() && barsMatch)
         return;
-    area->setProperty(guardProperty, true);
+    area->setProperty(verticalBarProperty,
+                      QVariant::fromValue(reinterpret_cast<quintptr>(verticalBar)));
+    area->setProperty(horizontalBarProperty,
+                      QVariant::fromValue(reinterpret_cast<quintptr>(horizontalBar)));
+    if (verticalBar || horizontalBar)
+        area->setProperty(guardProperty, true);
     // Heal through the area, not the viewport captured at arm time: the
     // connect() context below is the area itself, so a setViewport()
     // replacement keeps the connections alive and the heal resolves the
@@ -669,10 +739,9 @@ void guardIslandScrollArea(QAbstractScrollArea *area)
         if (backdropEffectiveSurface(viewport->window()) != BackdropSurface::Composited)
             return;
         viewport->repaint();
-        const QList<QWidget *> children =
-                viewport->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly);
-        for (QWidget *child : children) {
-            if (child->isVisible())
+        for (const QPointer<QWidget> &child : guardedSnapshot(
+                     viewport->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))) {
+            if (child && child->isVisible())
                 child->repaint();
         }
     };
@@ -683,8 +752,10 @@ void guardIslandScrollArea(QAbstractScrollArea *area)
         guardedArea->setProperty(pendingProperty, true);
         QTimer::singleShot(0, guardedArea.data(), heal);
     };
-    QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, area, schedule);
-    QObject::connect(area->horizontalScrollBar(), &QScrollBar::valueChanged, area, schedule);
+    if (verticalBar)
+        QObject::connect(verticalBar, &QScrollBar::valueChanged, area, schedule);
+    if (horizontalBar)
+        QObject::connect(horizontalBar, &QScrollBar::valueChanged, area, schedule);
 }
 
 } // namespace WinUI3::Private
