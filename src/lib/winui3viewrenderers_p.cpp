@@ -447,6 +447,38 @@ bool drawWidgetBackdropPrimitive(const Style *style, const QStyleOption *option,
     return true;
 }
 
+// Shared splitter/dock-resize grip geometry: centered capsule, 1px at rest
+// thickening on hover/press. The hover color differs per host: splitters
+// reach the secondary stroke, dock handles reach accent (matching the
+// toolbar grip hover).
+static void drawSplitterGrip(const QStyleOption *option, QPainter *painter, const QWidget *widget,
+                             const QColor &hoverColor)
+{
+    const Tokens t = tokens(option->palette);
+    const qreal hover =
+            progress(widget, hoverProperty, option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
+    const qreal press =
+            progress(widget, pressProperty, option->state & QStyle::State_Sunken ? 1.0 : 0.0);
+    QColor color = mix(t.splitterStroke, hoverColor, hover);
+    color = mix(color, t.accentFill, press);
+    const qreal thickness = 1.0 + hover + press;
+    const bool horizontal = option->state & QStyle::State_Horizontal;
+    QRectF handle;
+    if (horizontal) {
+        const qreal length = qMin<qreal>(100.0, qMax(0, option->rect.height() - 12));
+        const QRectF splitterRect(option->rect);
+        handle = QRectF(splitterRect.center().x() - thickness / 2.0,
+                        splitterRect.center().y() - length / 2.0, thickness, length);
+    } else {
+        const qreal length = qMin<qreal>(100.0, qMax(0, option->rect.width() - 12));
+        const QRectF splitterRect(option->rect);
+        handle = QRectF(splitterRect.center().x() - length / 2.0,
+                        splitterRect.center().y() - thickness / 2.0, length, thickness);
+    }
+    handle = snappedSplitterGrip(handle, horizontal, painter);
+    roundedRect(painter, handle, color, Qt::transparent, thickness / 2.0);
+}
+
 bool drawChromePrimitive(const Style *, QStyle::PrimitiveElement element,
                          const QStyleOption *option, QPainter *painter, const QWidget *widget)
 {
@@ -1418,7 +1450,9 @@ bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
         // handle. Do not let their hover animation drive the grip: a pointer
         // anywhere in the application would light it up. The splitter option
         // carries the real handle state, so resolve hover/press from that.
-        style->drawControl(QStyle::CE_Splitter, &splitter, painter, nullptr);
+        // Unlike CE_Splitter (secondary stroke on hover), the dock grip
+        // reaches accent on hover, matching the toolbar grip.
+        drawSplitterGrip(&splitter, painter, nullptr, tokens(splitter.palette).accentFill);
         return true;
     }
 
@@ -1614,33 +1648,12 @@ bool drawViewControl(const Style *style, QStyle::ControlElement element, const Q
 
     if (element == QStyle::CE_Splitter) {
         const Tokens t = tokens(option->palette);
-        const qreal hover = progress(widget, hoverProperty,
-                                     option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
-        const qreal press =
-                progress(widget, pressProperty, option->state & QStyle::State_Sunken ? 1.0 : 0.0);
         // Issue #272: there is no WinUI Splitter template (microsoft-ui-xaml
         // #5346 is still open), so this consistency extension stays on the
         // pinned divider/control-stroke ramp. The ScrollBar thumb owns
         // ControlStrongFillColorDefaultBrush; reusing it here made a splitter
         // beside a scrolled text view render as an identical second hairline.
-        QColor color = mix(t.splitterStroke, t.splitterStrokeHover, hover);
-        color = mix(color, t.accentFill, press);
-        const qreal thickness = 1.0 + hover + press;
-        const bool horizontal = option->state & QStyle::State_Horizontal;
-        QRectF handle;
-        if (horizontal) {
-            const qreal length = qMin<qreal>(100.0, qMax(0, option->rect.height() - 12));
-            const QRectF splitterRect(option->rect);
-            handle = QRectF(splitterRect.center().x() - thickness / 2.0,
-                            splitterRect.center().y() - length / 2.0, thickness, length);
-        } else {
-            const qreal length = qMin<qreal>(100.0, qMax(0, option->rect.width() - 12));
-            const QRectF splitterRect(option->rect);
-            handle = QRectF(splitterRect.center().x() - length / 2.0,
-                            splitterRect.center().y() - thickness / 2.0, length, thickness);
-        }
-        handle = snappedSplitterGrip(handle, horizontal, painter);
-        roundedRect(painter, handle, color, Qt::transparent, thickness / 2.0);
+        drawSplitterGrip(option, painter, widget, t.splitterStrokeHover);
         return true;
     }
 

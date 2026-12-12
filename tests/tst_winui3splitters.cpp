@@ -7,7 +7,9 @@
 #include <QApplication>
 #include <QColor>
 #include <QCoreApplication>
+#include <QDockWidget>
 #include <QEvent>
+#include <QMainWindow>
 #include <QImage>
 #include <QLabel>
 #include <QPainter>
@@ -34,6 +36,7 @@ private slots:
     void splitterHandleContract();
     void splitterGripPixelAlignment();
     void splitterUsesDividerBrush();
+    void dockResizeHandleHoverUsesAccent();
 };
 
 void WinUI3SplitterTest::initTestCase()
@@ -270,6 +273,56 @@ void WinUI3SplitterTest::splitterUsesDividerBrush()
                  qPrintable(QStringLiteral("%1 hover splitter %2 vs thumb %3")
                                     .arg(themeName, hoverInk.name(), barInk.name())));
     }
+}
+
+void WinUI3SplitterTest::dockResizeHandleHoverUsesAccent()
+{
+    // The dock resize grip shares CE_Splitter geometry but reaches accent
+    // on hover (matching the toolbar grip), while CE_Splitter itself stays
+    // on the secondary stroke (issue #272 contract above).
+    QMainWindow host;
+    auto *dock = new QDockWidget(QStringLiteral("Inspector"), &host);
+    dock->setWidget(new QLabel(QStringLiteral("Dock content")));
+    host.addDockWidget(Qt::RightDockWidgetArea, dock);
+    host.resize(520, 260);
+    host.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&host));
+
+    const auto t = WinUI3::Private::tokens(dock->palette());
+    const QColor background = dock->palette().color(QPalette::Window);
+    const auto distance = [](const QColor &a, const QColor &b) {
+        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green())
+               + qAbs(a.blue() - b.blue());
+    };
+    const auto renderGrip = [&](QStyle::PrimitiveElement element, QStyle::State extra) {
+        QImage image(40, 130, QImage::Format_ARGB32_Premultiplied);
+        image.fill(background);
+        QStyleOption option;
+        option.initFrom(dock);
+        option.rect = QRect(10, 15, 6, 100);
+        option.state = QStyle::State_Enabled | extra;
+        QPainter painter(&image);
+        dock->style()->drawPrimitive(element, &option, &painter, dock);
+        return image;
+    };
+
+    const QImage dockHover = renderGrip(QStyle::PE_IndicatorDockWidgetResizeHandle,
+                                        QStyle::State_MouseOver);
+    const QPoint center(13, 65);
+    QColor accentComposite = WinUI3::Private::mix(background, t.accentFill, t.accentFill.alphaF());
+    accentComposite.setAlpha(255);
+    QVERIFY2(distance(dockHover.pixelColor(center), accentComposite) <= 12,
+             qPrintable(QStringLiteral("dock hover grip %1 vs accent composite %2")
+                                .arg(dockHover.pixelColor(center).name(),
+                                     accentComposite.name())));
+
+    const QImage dockRest = renderGrip(QStyle::PE_IndicatorDockWidgetResizeHandle, QStyle::State());
+    QColor restComposite = WinUI3::Private::mix(background, t.splitterStroke,
+                                                t.splitterStroke.alphaF());
+    restComposite.setAlpha(255);
+    QVERIFY2(distance(dockRest.pixelColor(center), restComposite) <= 12,
+             qPrintable(QStringLiteral("dock rest grip %1 vs splitter stroke composite %2")
+                                .arg(dockRest.pixelColor(center).name(), restComposite.name())));
 }
 
 QTEST_MAIN(WinUI3SplitterTest)
