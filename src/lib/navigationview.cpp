@@ -132,7 +132,10 @@ int NavigationView::addPage(QWidget *page, const QIcon &icon, const QString &tit
     // a filter is already active must obey it from the moment it appears.
     item->setHidden(!matchesSearchFilter(title, m_search->text()));
     if (m_list->count() == 1) {
+        const QPointer<NavigationView> guard(this);
         m_list->setCurrentItem(item);
+        if (!guard)
+            return index;
         m_stack->QStackedWidget::setCurrentIndex(index);
     }
     return index;
@@ -199,7 +202,12 @@ void NavigationView::setCurrentIndex(int index)
         if (item->data(Qt::UserRole).toInt() == index) {
             const bool wasSettingCurrentItem = m_settingCurrentItem;
             m_settingCurrentItem = true;
+            const QPointer<NavigationView> guard(this);
             m_list->setCurrentItem(item);
+            // An external currentItemChanged receiver may have deleted
+            // this view during the emission; do not touch members after it.
+            if (!guard)
+                return;
             m_settingCurrentItem = wasSettingCurrentItem;
             break;
         }

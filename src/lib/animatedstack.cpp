@@ -145,14 +145,18 @@ void AnimatedStack::setCurrentIndex(int index, Transition transition)
         // requested index can now name a different page. Geometry and the
         // completion signal must both refer to the selected widget.
         QPointer<QWidget> destination = widget(index);
+        const QPointer<AnimatedStack> guard(this);
         m_transitionStarting = true;
         QStackedWidget::setCurrentIndex(index);
+        // currentChanged is synchronous: a receiver may have deleted this
+        // stack (through its owner) during the emission above.
+        if (!guard)
+            return;
         m_transitionStarting = false;
         const int destinationIndex = destination ? indexOf(destination) : -1;
         const int resolved = destinationIndex >= 0 ? destinationIndex : currentIndex();
         if (QWidget *page = widget(resolved))
             page->setGeometry(rect());
-        const QPointer<AnimatedStack> guard(this);
         emit transitionFinished(resolved);
         if (!guard)
             return;
@@ -190,8 +194,11 @@ void AnimatedStack::setCurrentIndex(int index, Transition transition)
     m_overlayStartOffset = direction * distance;
     m_transitionProgress = 0.0;
 
+    const QPointer<AnimatedStack> guard(this);
     m_transitionStarting = true;
     QStackedWidget::setCurrentIndex(m_to);
+    if (!guard)
+        return;
     m_transitionStarting = false;
     if (!outgoing || !incoming || indexOf(incoming) < 0) {
         // A currentChanged handler is allowed to remove a page synchronously.
