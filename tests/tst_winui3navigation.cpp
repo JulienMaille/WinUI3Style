@@ -33,6 +33,7 @@
 #include <QFrame>
 #include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
+#include <QHelpEvent>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QGroupBox>
@@ -125,6 +126,7 @@ private slots:
         QCOMPARE(view.navigationList()->currentItem()->data(Qt::UserRole).toInt(), 2);
     }
     void navigationEditCommitsThroughOriginalDelegate();
+    void navigationEditorEventsForwardToOriginalDelegate();
     void navigationRetiredDelegateDestructionKeepsReplacement();
     void navigationWrapperDestructionInstallsFallback();
     void navigationWrapperDestructionKeepsApplicationReplacement();
@@ -684,6 +686,43 @@ void WinUI3NavigationTest::navigationEditCommitsThroughOriginalDelegate()
     QTest::keyClick(editor, Qt::Key_Return);
     QTRY_COMPARE(item->text(), QStringLiteral("MIXED"));
     QCOMPARE(delegate.commits, 1);
+}
+
+void WinUI3NavigationTest::navigationEditorEventsForwardToOriginalDelegate()
+{
+    struct CountingDelegate final : QStyledItemDelegate
+    {
+        mutable int editorEvents = 0;
+        mutable int helpEvents = 0;
+        bool editorEvent(QEvent *, QAbstractItemModel *, const QStyleOptionViewItem &,
+                         const QModelIndex &) override
+        {
+            ++editorEvents;
+            return true;
+        }
+        bool helpEvent(QHelpEvent *, QAbstractItemView *, const QStyleOptionViewItem &,
+                       const QModelIndex &) override
+        {
+            ++helpEvents;
+            return true;
+        }
+    } delegate;
+    QListWidget view;
+    view.setItemDelegate(&delegate);
+    view.addItem(QStringLiteral("Item"));
+    WinUI3::Style::setNavigationView(&view);
+    view.show();
+    QVERIFY(view.itemDelegate() != &delegate);
+
+    const QModelIndex index = view.model()->index(0, 0);
+    const QStyleOptionViewItem option;
+    QEvent pressEvent(QEvent::MouseButtonPress);
+    QVERIFY(view.itemDelegate()->editorEvent(&pressEvent, view.model(), option, index));
+    QCOMPARE(delegate.editorEvents, 1);
+
+    QHelpEvent helpEvent(QEvent::ToolTip, QPoint(1, 1), QPoint(1, 1));
+    QVERIFY(view.itemDelegate()->helpEvent(&helpEvent, &view, option, index));
+    QCOMPARE(delegate.helpEvents, 1);
 }
 
 void WinUI3NavigationTest::navigationDelegateLifecycle()

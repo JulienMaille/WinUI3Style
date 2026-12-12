@@ -79,7 +79,7 @@ void paintFocusRing(QPainter *painter, const QRectF &rect, const QColor &outer, 
 // official #8685a5/#4e4d60 neutrals). One helper owns font+pen+grayscale for
 // every style-painted label so call sites cannot drift back to ClearType.
 void paintGrayscaleText(QPainter *painter, const QRect &rect, int flags, const QFont &font,
-                        const QColor &color, const QString &text);
+                        const QColor &color, const QString &text, const QStyle *style);
 // Centers a fixed-diameter circle on the bounds center, snapping only the
 // center to a device pixel. Use for circular glyphs (radio dot, toggle knob)
 // whose size must stay fractional during animated growth. For rects whose

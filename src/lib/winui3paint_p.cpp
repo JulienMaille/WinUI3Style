@@ -326,7 +326,7 @@ void paintFocusRing(QPainter *painter, const QRectF &rect, const QColor &outer, 
 }
 
 void paintGrayscaleText(QPainter *painter, const QRect &rect, int flags, const QFont &font,
-                        const QColor &color, const QString &text)
+                        const QColor &color, const QString &text, const QStyle *style)
 {
     if (!painter || text.isEmpty())
         return;
@@ -368,8 +368,8 @@ void paintGrayscaleText(QPainter *painter, const QRect &rect, int flags, const Q
     // Same Alt-reveal as menus: hide the mnemonic underline until the style
     // hint says underlines show (Windows hides them until Alt).
     int textFlags = flags;
-    if ((flags & Qt::TextShowMnemonic)
-        && QApplication::style()->styleHint(QStyle::SH_UnderlineShortcut) == 0)
+    const QStyle *hintStyle = style ? style : QApplication::style();
+    if ((flags & Qt::TextShowMnemonic) && hintStyle->styleHint(QStyle::SH_UnderlineShortcut) == 0)
         textFlags |= Qt::TextHideMnemonic;
     painter->drawText(rect, textFlags, text);
     painter->restore();
