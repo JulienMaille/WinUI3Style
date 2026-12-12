@@ -2530,6 +2530,18 @@ void Style::polish(QWidget *widget)
     }
     polishCheckableWidget(widget);
 
+    // Delegate editors are direct children of the item-view viewport. A
+    // container editor (e.g. Designer's QSize editor) is transparent, so
+    // the cell text painted beneath it ghosts through its gaps. Route its
+    // background through PE_Widget (which fills the Base role) instead.
+    if (const QWidget *parent = widget->parentWidget()) {
+        if (const auto *view = qobject_cast<const QAbstractItemView *>(parent->parentWidget());
+            view && view->viewport() == parent) {
+            widget->setAttribute(Qt::WA_StyledBackground, true);
+            widget->setBackgroundRole(QPalette::Base);
+        }
+    }
+
     polishProgressBar(widget);
     polishNavigationView(widget);
 

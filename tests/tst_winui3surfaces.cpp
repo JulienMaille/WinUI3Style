@@ -62,6 +62,7 @@ private slots:
     void backdropButtonRepaintDoesNotAccumulate();
     void backdropSliderInsideOpaqueCardKeepsCardFill();
     void styledBackgroundWidgetFillsBackgroundRoleColor();
+    void delegateEditorContainerGetsStyledBackground();
     void editorSurfaceErasesStaleRowPixels();
     void backdropSliderRepaintDoesNotAccumulate();
     void backdropComboRepaintDoesNotAccumulate();
@@ -334,6 +335,21 @@ void WinUI3SurfacesTest::styledBackgroundWidgetFillsBackgroundRoleColor()
             WinUI3::Private::mix(QColor(32, 32, 32), QColor(58, 58, 58, 76), 76.0 / 255.0);
     QCOMPARE(twice.pixelColor(60, 40),
              QColor(expectedComposite.red(), expectedComposite.green(), expectedComposite.blue()));
+}
+
+void WinUI3SurfacesTest::delegateEditorContainerGetsStyledBackground()
+{
+    // A transparent delegate-editor container (Designer QSize editor) must
+    // route its background through PE_Widget so cell text cannot ghost
+    // through its gaps: polish marks direct viewport children accordingly.
+    QTreeWidget tree;
+    auto *container = new QWidget(tree.viewport());
+    container->resize(160, 28);
+    tree.resize(360, 200);
+    tree.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&tree));
+    QVERIFY(container->testAttribute(Qt::WA_StyledBackground));
+    QCOMPARE(container->backgroundRole(), QPalette::Base);
 }
 
 void WinUI3SurfacesTest::editorSurfaceErasesStaleRowPixels()
