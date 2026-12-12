@@ -276,6 +276,37 @@ void WinUI3SplitterTest::splitterUsesDividerBrush()
         QVERIFY2(distance(hoverInk, t.accentFill) <= 12,
                  qPrintable(QStringLiteral("%1 hover splitter %2 vs accent token %3")
                                     .arg(themeName, hoverInk.name(), t.accentFill.name())));
+        // Rest ink is the secondary stroke composited over the window:
+        // visible enough to discover, still far from the thumb ink.
+        QColor restComposite = WinUI3::Private::mix(background, t.splitterStrokeHover,
+                                                    t.splitterStrokeHover.alphaF());
+        restComposite.setAlpha(255);
+        QVERIFY2(distance(restInk, restComposite) <= 12,
+                 qPrintable(QStringLiteral("%1 rest splitter %2 vs stroke composite %3")
+                                    .arg(themeName, restInk.name(), restComposite.name())));
+        // Short capsule: outside the centered 36px fill the surface is bare.
+        const QImage hoverImage = renderGrip(1.0);
+        QCOMPARE(hoverImage.pixelColor(13, 20), background);
+        QCOMPARE(hoverImage.pixelColor(13, 110), background);
+
+        // Keyboard focus paints the focus ring on the handle.
+        setFrame(handle, "_winui_focus_visible", true);
+        QImage focusedImage(40, 130, QImage::Format_ARGB32_Premultiplied);
+        focusedImage.fill(background);
+        {
+            QStyleOption option;
+            option.initFrom(handle);
+            option.rect = QRect(10, 15, 6, 100);
+            option.state =
+                    QStyle::State_Enabled | QStyle::State_Horizontal | QStyle::State_HasFocus;
+            QPainter painter(&focusedImage);
+            handle->style()->drawControl(QStyle::CE_Splitter, &option, &painter, handle);
+        }
+        QVERIFY2(distance(focusedImage.pixelColor(11, 65), t.focusOuter) <= 12,
+                 qPrintable(QStringLiteral("%1 focused grip edge %2 vs focus outer %3")
+                                    .arg(themeName, focusedImage.pixelColor(11, 65).name(),
+                                         t.focusOuter.name())));
+        setFrame(handle, "_winui_focus_visible", false);
     }
 }
 
@@ -317,16 +348,16 @@ void WinUI3SplitterTest::dockResizeHandleHoverUsesAccent()
     QVERIFY2(distance(dockHover.pixelColor(center), accentComposite) <= 12,
              qPrintable(QStringLiteral("dock hover grip %1 vs accent composite %2")
                                 .arg(dockHover.pixelColor(center).name(), accentComposite.name())));
-    // The dock fill is a short capsule (36px), not the splitter's 100px rail.
+    // The dock fill is a short capsule (36px), not a long rail.
     QCOMPARE(dockHover.pixelColor(13, 20), background);
     QCOMPARE(dockHover.pixelColor(13, 110), background);
 
     const QImage dockRest = renderGrip(QStyle::PE_IndicatorDockWidgetResizeHandle, QStyle::State());
     QColor restComposite =
-            WinUI3::Private::mix(background, t.splitterStroke, t.splitterStroke.alphaF());
+            WinUI3::Private::mix(background, t.splitterStrokeHover, t.splitterStrokeHover.alphaF());
     restComposite.setAlpha(255);
     QVERIFY2(distance(dockRest.pixelColor(center), restComposite) <= 12,
-             qPrintable(QStringLiteral("dock rest grip %1 vs splitter stroke composite %2")
+             qPrintable(QStringLiteral("dock rest grip %1 vs secondary stroke composite %2")
                                 .arg(dockRest.pixelColor(center).name(), restComposite.name())));
 }
 

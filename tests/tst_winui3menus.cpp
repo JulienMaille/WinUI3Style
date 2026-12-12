@@ -938,7 +938,16 @@ void WinUI3MenusTest::toolBarHandlePaintsModernGrip()
     // Capsule corners keep the toolbar surface (no bevel lines at the edges).
     QCOMPARE(rest.pixelColor(mapped.left() + 1, mapped.top() + 8), background);
 
+    // Toolbar-wide hover alone must not light the grip: only a pointer
+    // actually over the handle rect does.
     setFrame(&bar, "_winui_hover_progress", 1.0);
+    QTest::mouseMove(&bar, QPoint(200, center.y() - mapped.y()));
+    const QImage toolbarHovered = window.grab().toImage();
+    QVERIFY2(distance(toolbarHovered.pixelColor(center), composited(t.splitterStrokeHover)) <= 12,
+             qPrintable(QStringLiteral("off-handle grip %1 vs rest composite %2")
+                                .arg(toolbarHovered.pixelColor(center).name(),
+                                     composited(t.splitterStrokeHover).name())));
+    QTest::mouseMove(&bar, handle.center());
     const QImage hovered = window.grab().toImage();
     QVERIFY2(distance(hovered.pixelColor(center), composited(t.accentFill)) <= 12,
              qPrintable(QStringLiteral("hover grip %1 vs accent composite %2")

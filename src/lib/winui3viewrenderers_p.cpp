@@ -28,6 +28,7 @@
 #include <QAbstractItemView>
 #include <QHeaderView>
 #include <QApplication>
+#include <QCursor>
 #include <QCalendarWidget>
 #include <QComboBox>
 #include <QCompleter>
@@ -447,39 +448,40 @@ bool drawWidgetBackdropPrimitive(const Style *style, const QStyleOption *option,
     return true;
 }
 
-// Shared splitter/dock-resize grip geometry: centered capsule, thin at
-// rest thickening on hover/press. The hover color differs per host:
-// splitters reach the secondary stroke, dock handles reach accent
-// (matching the toolbar grip hover). Dock handles also get a shorter,
-// thicker fill (the CommunityToolkit sizer pill in the WinUI Gallery is
-// a small centered capsule, not a long rail).
-static void drawSplitterGrip(const QStyleOption *option, QPainter *painter, const QWidget *widget,
-                             const QColor &hoverColor, qreal maxLength = 100.0,
-                             qreal baseThickness = 1.0)
+// Shared splitter/dock-resize grip: one color and geometry language for
+// every resizable split — secondary stroke at rest (visible enough to
+// discover, still far from the scrollbar thumb's strong fill), accent
+// on hover/press, short centered capsule (the CommunityToolkit sizer
+// pill in the WinUI Gallery), thickening 2px on hover/press. Keyboard
+// focus gets the standard focus ring around the handle rect.
+static void drawSplitterGrip(const QStyleOption *option, QPainter *painter, const QWidget *widget)
 {
     const Tokens t = tokens(option->palette);
     const qreal hover =
             progress(widget, hoverProperty, option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
     const qreal press =
             progress(widget, pressProperty, option->state & QStyle::State_Sunken ? 1.0 : 0.0);
-    QColor color = mix(t.splitterStroke, hoverColor, hover);
-    color = mix(color, t.accentFill, press);
-    const qreal thickness = baseThickness + hover + press;
+    QColor color = mix(t.splitterStrokeHover, t.accentFill, qMax(hover, press));
+    const qreal thickness = 2.0 + hover + press;
     const bool horizontal = option->state & QStyle::State_Horizontal;
+    constexpr qreal maxGripLength = 36.0;
     QRectF handle;
     if (horizontal) {
-        const qreal length = qMin<qreal>(maxLength, qMax(0, option->rect.height() - 12));
+        const qreal length = qMin<qreal>(maxGripLength, qMax(0, option->rect.height() - 12));
         const QRectF splitterRect(option->rect);
         handle = QRectF(splitterRect.center().x() - thickness / 2.0,
                         splitterRect.center().y() - length / 2.0, thickness, length);
     } else {
-        const qreal length = qMin<qreal>(maxLength, qMax(0, option->rect.width() - 12));
+        const qreal length = qMin<qreal>(maxGripLength, qMax(0, option->rect.width() - 12));
         const QRectF splitterRect(option->rect);
         handle = QRectF(splitterRect.center().x() - length / 2.0,
                         splitterRect.center().y() - thickness / 2.0, length, thickness);
     }
     handle = snappedSplitterGrip(handle, horizontal, painter);
     roundedRect(painter, handle, color, Qt::transparent, thickness / 2.0);
+    if (widget && (option->state & QStyle::State_HasFocus) && keyboardFocusVisible(widget))
+        paintFocusRing(painter, QRectF(option->rect), t.focusOuter, t.focusInner, 1, 3,
+                       ControlRadius, ControlRadius - 1);
 }
 
 bool drawChromePrimitive(const Style *, QStyle::PrimitiveElement element,
@@ -607,9 +609,12 @@ bool drawChromePrimitive(const Style *, QStyle::PrimitiveElement element,
         // reaches on hover) and strengthening to accent on hover,
         // replacing the base style's bevel double-lines. The
         // SE_ToolBarHandle rect remains the drag affordance with Qt's
-        // SizeAll cursor over it.
-        const qreal hover = progress(widget, hoverProperty,
-                                     option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
+        // SizeAll cursor over it. Hover is scoped to the handle rect:
+        // the toolbar-wide hover progress would accent the grip while
+        // the pointer is over unrelated buttons.
+        const bool overHandle =
+                widget && option->rect.contains(widget->mapFromGlobal(QCursor::pos()));
+        const qreal hover = overHandle ? progress(widget, hoverProperty, 1.0) : 0.0;
         const QColor grip = mix(t.splitterStrokeHover, t.accentFill, hover);
         const bool horizontal = option->state & QStyle::State_Horizontal;
         QRectF gripRect;
@@ -1453,10 +1458,7 @@ bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
         // handle. Do not let their hover animation drive the grip: a pointer
         // anywhere in the application would light it up. The splitter option
         // carries the real handle state, so resolve hover/press from that.
-        // Unlike CE_Splitter (secondary stroke on hover), the dock grip
-        // reaches accent on hover, matching the toolbar grip.
-        drawSplitterGrip(&splitter, painter, nullptr, tokens(splitter.palette).accentFill, 36.0,
-                         2.0);
+        drawSplitterGrip(&splitter, painter, nullptr);
         return true;
     }
 
@@ -1651,15 +1653,12 @@ bool drawViewControl(const Style *style, QStyle::ControlElement element, const Q
         return drawItemViewItemControl(style, option, painter, widget, tableEditorOverlap);
 
     if (element == QStyle::CE_Splitter) {
-        const Tokens t = tokens(option->palette);
         // Issue #272: there is no WinUI Splitter template (microsoft-ui-xaml
         // #5346 is still open), so this consistency extension rests on the
-        // pinned divider token. The ScrollBar thumb owns
+        // pinned secondary stroke. The ScrollBar thumb owns
         // ControlStrongFillColorDefaultBrush; reusing it here made a splitter
         // beside a scrolled text view render as an identical second hairline.
-        // Splitter and dock grips share one color language: divider stroke
-        // at rest, accent on hover/press (thickness still ramps).
-        drawSplitterGrip(option, painter, widget, t.accentFill);
+        drawSplitterGrip(option, painter, widget);
         return true;
     }
 
