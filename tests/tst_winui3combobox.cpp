@@ -722,10 +722,20 @@ void WinUI3ComboBoxTest::comboChevronGeometry()
                                     option.rect.top() + (option.rect.height() - 12) / 2, 12, 12);
         const QRect logicalChevron(logicalGlyphBox.adjusted(1, 1, -1, -1));
         const QRect expected = QStyle::visualRect(direction, option.rect, logicalChevron);
+        // Chevron ink is textPrimary composited over the erased opaque
+        // under-surface (Window here); count pixels clearly darker than
+        // that under-surface (alpha alone matched the whole erased frame).
+        QColor under = option.palette.color(QPalette::Window);
+        under.setAlpha(255);
+        const auto inkDistance = [&under](const QColor &pixel) {
+            return qAbs(pixel.red() - under.red()) + qAbs(pixel.green() - under.green())
+                   + qAbs(pixel.blue() - under.blue());
+        };
         QRect ink;
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
-                if (image.pixelColor(x, y).alpha() > 24)
+                const QColor pixel = image.pixelColor(x, y);
+                if (pixel.alpha() > 24 && inkDistance(pixel) > 110)
                     ink |= QRect(x, y, 1, 1);
             }
         }
