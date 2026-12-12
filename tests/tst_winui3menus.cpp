@@ -889,9 +889,10 @@ void WinUI3MenusTest::groupBoxTitleHonorsAlignment()
 void WinUI3MenusTest::toolBarHandlePaintsModernGrip()
 {
     // The movable-toolbar grip was the base style's bevel double-lines.
-    // WinUI has no toolbar grip template, so the style paints a slim
-    // rounded capsule (separator insets, dock-grip hover color at rest,
-    // accent on hover) and keeps the handle rect as the drag affordance.
+    // WinUI has no toolbar grip template, so the style paints the same
+    // three-dot grip as the splitter sizer (dock-grip hover color at
+    // rest, accent on hover) and keeps the handle rect as the drag
+    // affordance.
     QMainWindow window;
     QToolBar &bar = *window.addToolBar(QStringLiteral("Bar"));
     bar.setMovable(true);
@@ -929,13 +930,23 @@ void WinUI3MenusTest::toolBarHandlePaintsModernGrip()
         return result;
     };
 
+    // The grip is three dots: the exact center pixel AA-blends, so match
+    // the closest ink within a few pixels of the center dot.
+    const auto bestTo = [&](const QImage &image, const QColor &expected) {
+        int best = 1000000;
+        for (int dy = -3; dy <= 3; ++dy)
+            for (int dx = -3; dx <= 3; ++dx)
+                best = qMin(best,
+                            distance(image.pixelColor(center.x() + dx, center.y() + dy), expected));
+        return best;
+    };
+
     setFrame(&bar, "_winui_hover_progress", 0.0);
     const QImage rest = window.grab().toImage();
-    QVERIFY2(distance(rest.pixelColor(center), composited(t.splitterStrokeHover)) <= 12,
-             qPrintable(QStringLiteral("rest grip %1 vs dock-hover composite %2")
-                                .arg(rest.pixelColor(center).name(),
-                                     composited(t.splitterStrokeHover).name())));
-    // Capsule corners keep the toolbar surface (no bevel lines at the edges).
+    QVERIFY2(bestTo(rest, composited(t.splitterStrokeHover)) <= 12,
+             qPrintable(QStringLiteral("rest grip vs dock-hover composite %2")
+                                .arg(composited(t.splitterStrokeHover).name())));
+    // Outside the dots the toolbar surface stays bare (no bevel lines).
     QCOMPARE(rest.pixelColor(mapped.left() + 1, mapped.top() + 8), background);
 
     // Toolbar-wide hover alone must not light the grip: only a pointer
@@ -943,16 +954,14 @@ void WinUI3MenusTest::toolBarHandlePaintsModernGrip()
     setFrame(&bar, "_winui_hover_progress", 1.0);
     QTest::mouseMove(&bar, QPoint(200, center.y() - mapped.y()));
     const QImage toolbarHovered = window.grab().toImage();
-    QVERIFY2(distance(toolbarHovered.pixelColor(center), composited(t.splitterStrokeHover)) <= 12,
-             qPrintable(QStringLiteral("off-handle grip %1 vs rest composite %2")
-                                .arg(toolbarHovered.pixelColor(center).name(),
-                                     composited(t.splitterStrokeHover).name())));
+    QVERIFY2(bestTo(toolbarHovered, composited(t.splitterStrokeHover)) <= 12,
+             qPrintable(QStringLiteral("off-handle grip vs rest composite %2")
+                                .arg(composited(t.splitterStrokeHover).name())));
     QTest::mouseMove(&bar, handle.center());
     const QImage hovered = window.grab().toImage();
-    QVERIFY2(distance(hovered.pixelColor(center), composited(t.accentFill)) <= 12,
-             qPrintable(QStringLiteral("hover grip %1 vs accent composite %2")
-                                .arg(hovered.pixelColor(center).name(),
-                                     composited(t.accentFill).name())));
+    QVERIFY2(bestTo(hovered, composited(t.accentFill)) <= 12,
+             qPrintable(QStringLiteral("hover grip vs accent composite %2")
+                                .arg(composited(t.accentFill).name())));
 }
 
 void WinUI3MenusTest::dockWidgetContract()

@@ -451,9 +451,10 @@ bool drawWidgetBackdropPrimitive(const Style *style, const QStyleOption *option,
 // Shared splitter/dock-resize grip: one color and geometry language for
 // every resizable split — secondary stroke at rest (visible enough to
 // discover, still far from the scrollbar thumb's strong fill), accent
-// on hover/press, short centered capsule (the CommunityToolkit sizer
-// pill in the WinUI Gallery), thickening 2px on hover/press. Keyboard
-// focus gets the standard focus ring around the handle rect.
+// on hover/press. Trial geometry: three dots, which read nothing like
+// the adjacent ScrollBar thumb pill the earlier capsule mimicked; dots
+// grow slightly on hover/press. Keyboard focus gets the standard focus
+// ring around the handle rect.
 static void drawSplitterGrip(const QStyleOption *option, QPainter *painter, const QWidget *widget)
 {
     const Tokens t = tokens(option->palette);
@@ -472,24 +473,21 @@ static void drawSplitterGrip(const QStyleOption *option, QPainter *painter, cons
             : progress(widget, hoverProperty, option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
     const qreal press =
             progress(widget, pressProperty, option->state & QStyle::State_Sunken ? 1.0 : 0.0);
-    QColor color = mix(t.splitterStrokeHover, t.accentFill, qMax(hover, press));
-    const qreal thickness = 2.0 + hover + press;
+    const qreal state = qMax(hover, press);
+    QColor color = mix(t.splitterStrokeHover, t.accentFill, state);
     const bool horizontal = option->state & QStyle::State_Horizontal;
-    constexpr qreal maxGripLength = 36.0;
-    QRectF handle;
-    if (horizontal) {
-        const qreal length = qMin<qreal>(maxGripLength, qMax(0, option->rect.height() - 12));
-        const QRectF splitterRect(option->rect);
-        handle = QRectF(splitterRect.center().x() - thickness / 2.0,
-                        splitterRect.center().y() - length / 2.0, thickness, length);
-    } else {
-        const qreal length = qMin<qreal>(maxGripLength, qMax(0, option->rect.width() - 12));
-        const QRectF splitterRect(option->rect);
-        handle = QRectF(splitterRect.center().x() - length / 2.0,
-                        splitterRect.center().y() - thickness / 2.0, length, thickness);
+    const qreal radius = 1.5 + 0.5 * state;
+    const qreal axisLength = horizontal ? option->rect.height() : option->rect.width();
+    const qreal spacing = qMin(8.0, qMax(0.0, (axisLength - 12.0) / 2.0 - radius));
+    const QPointF center = QRectF(option->rect).center();
+    for (int i = -1; i <= 1; ++i) {
+        const qreal offset = spacing * i;
+        QRectF dot(horizontal ? center.x() - radius : center.x() + offset - radius,
+                   horizontal ? center.y() + offset - radius : center.y() - radius, 2.0 * radius,
+                   2.0 * radius);
+        dot = snappedSplitterGrip(dot, horizontal, painter);
+        roundedRect(painter, dot, color, Qt::transparent, radius);
     }
-    handle = snappedSplitterGrip(handle, horizontal, painter);
-    roundedRect(painter, handle, color, Qt::transparent, thickness / 2.0);
     if (widget && (option->state & QStyle::State_HasFocus) && keyboardFocusVisible(widget))
         paintFocusRing(painter, QRectF(option->rect), t.focusOuter, t.focusInner, 1, 3,
                        ControlRadius, ControlRadius - 1);
@@ -614,33 +612,30 @@ bool drawChromePrimitive(const Style *, QStyle::PrimitiveElement element,
 
     if (element == QStyle::PE_IndicatorToolBarHandle) {
         // WinUI's CommandBar has no toolbar grip template, so this is a
-        // consistency extension from pinned tokens: a slim rounded capsule
-        // matching the separator insets, resting at the dock-resize grip's
-        // hover color (splitterStrokeHover, the same token CE_Splitter
-        // reaches on hover) and strengthening to accent on hover,
-        // replacing the base style's bevel double-lines. The
-        // SE_ToolBarHandle rect remains the drag affordance with Qt's
-        // SizeAll cursor over it. Hover is scoped to the handle rect:
-        // the toolbar-wide hover progress would accent the grip while
-        // the pointer is over unrelated buttons.
+        // consistency extension from pinned tokens: the same three-dot
+        // grip as the splitter/dock sizer, resting at splitterStrokeHover
+        // and strengthening to accent on hover, replacing the base
+        // style's bevel double-lines. The SE_ToolBarHandle rect remains
+        // the drag affordance with Qt's SizeAll cursor over it. Hover is
+        // scoped to the handle rect: the toolbar-wide hover progress
+        // would accent the grip while the pointer is over unrelated
+        // buttons.
         const bool overHandle =
                 widget && option->rect.contains(widget->mapFromGlobal(QCursor::pos()));
         const qreal hover = overHandle ? progress(widget, hoverProperty, 1.0) : 0.0;
         const QColor grip = mix(t.splitterStrokeHover, t.accentFill, hover);
         const bool horizontal = option->state & QStyle::State_Horizontal;
-        QRectF gripRect;
-        if (horizontal) {
-            const qreal cx = option->rect.center().x();
-            gripRect = QRectF(cx - 1.5, option->rect.top() + 8, 3,
-                              qMax(0, option->rect.height() - 16));
-        } else {
-            const qreal cy = option->rect.center().y();
-            gripRect = QRectF(option->rect.left() + 8, cy - 1.5, qMax(0, option->rect.width() - 16),
-                              3);
-        }
-        if (gripRect.width() > 0 && gripRect.height() > 0) {
-            gripRect = snappedSplitterGrip(gripRect, horizontal, painter);
-            roundedRect(painter, gripRect, grip, Qt::transparent, 1.5);
+        const qreal radius = 1.5 + 0.5 * hover;
+        const qreal axisLength = horizontal ? option->rect.height() : option->rect.width();
+        const qreal spacing = qMin(8.0, qMax(0.0, (axisLength - 12.0) / 2.0 - radius));
+        const QPointF center = QRectF(option->rect).center();
+        for (int i = -1; i <= 1; ++i) {
+            const qreal offset = spacing * i;
+            QRectF dot(horizontal ? center.x() - radius : center.x() + offset - radius,
+                       horizontal ? center.y() + offset - radius : center.y() - radius,
+                       2.0 * radius, 2.0 * radius);
+            dot = snappedSplitterGrip(dot, horizontal, painter);
+            roundedRect(painter, dot, grip, Qt::transparent, radius);
         }
         return true;
     }

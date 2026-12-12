@@ -245,7 +245,16 @@ void WinUI3SplitterTest::toolBarGripHoverFromButton()
         return result;
     };
     const QPoint center = bar.mapToGlobal(handle.center()) - window.mapToGlobal(QPoint());
-    const auto gripPixel = [&]() { return window.grab().toImage().pixelColor(center); };
+    // Three-dot grip: match the closest ink near the center dot (AA-safe).
+    const auto bestTo = [&](const QColor &expected) {
+        const QImage image = window.grab().toImage();
+        int best = 1000000;
+        for (int dy = -3; dy <= 3; ++dy)
+            for (int dx = -3; dx <= 3; ++dx)
+                best = qMin(best,
+                            distance(image.pixelColor(center.x() + dx, center.y() + dy), expected));
+        return best;
+    };
 
     struct PaintCounter final : QObject
     {
@@ -264,10 +273,9 @@ void WinUI3SplitterTest::toolBarGripHoverFromButton()
     // the grip rests while the pointer is over the button (either path).
     QTest::mouseMove(button, button->rect().center());
     QTest::qWait(400);
-    QVERIFY2(
-            distance(gripPixel(), composited(t.splitterStrokeHover)) <= 12,
-            qPrintable(QStringLiteral("button-hover grip %1 vs rest %2")
-                               .arg(gripPixel().name(), composited(t.splitterStrokeHover).name())));
+    QVERIFY2(bestTo(composited(t.splitterStrokeHover)) <= 12,
+             qPrintable(QStringLiteral("button-hover grip vs rest %1")
+                                .arg(composited(t.splitterStrokeHover).name())));
 
     // Cross from the button onto the handle strip inside the already
     // entered toolbar: a repaint of the toolbar must be scheduled.
@@ -281,9 +289,9 @@ void WinUI3SplitterTest::toolBarGripHoverFromButton()
     // With the pointer actually over the handle, the grip reaches accent.
     QTest::mouseMove(&bar, handle.center());
     QTest::qWait(100);
-    QVERIFY2(distance(gripPixel(), composited(t.accentFill)) <= 12,
-             qPrintable(QStringLiteral("handle-hover grip %1 vs accent %2")
-                                .arg(gripPixel().name(), composited(t.accentFill).name())));
+    QVERIFY2(bestTo(composited(t.accentFill)) <= 12,
+             qPrintable(QStringLiteral("handle-hover grip vs accent %1")
+                                .arg(composited(t.accentFill).name())));
 }
 
 void WinUI3SplitterTest::splitterGripPixelAlignment()
