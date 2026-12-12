@@ -861,7 +861,8 @@ set(_winui3style_dpi_cases
     "winui3style_buttons_tests:toolbarButtonCornerSymmetry"
     "winui3style_splitter_tests:splitterGripPixelAlignment"
     "winui3style_interaction_tests:settingsCardInteractiveFrames"
-    "winui3style_navigation_tests:navigationInteractiveFrames")
+    "winui3style_navigation_tests:navigationInteractiveFrames"
+    "winui3style_scrollbar_tests:scrollBarHairlineColumns")
 foreach(_level IN ITEMS 100 125 150 200)
     foreach(_case IN LISTS _winui3style_dpi_cases)
         string(REPLACE ":" ";" _pair "${_case}")
@@ -880,7 +881,8 @@ foreach(_level IN ITEMS 100 125 150 200)
             winui3style_buttons_tests
             winui3style_splitter_tests
             winui3style_interaction_tests
-            winui3style_navigation_tests)
+            winui3style_navigation_tests
+            winui3style_scrollbar_tests)
         set_tests_properties(winui3style_dpi_${_level}_${_dpi_target} PROPERTIES
             ENVIRONMENT "${_winui3style_test_environment}")
     endforeach()
@@ -895,7 +897,8 @@ foreach(_pair IN ITEMS "100:1" "125:1.25" "150:1.5" "200:2")
             winui3style_buttons_tests
             winui3style_splitter_tests
             winui3style_interaction_tests
-            winui3style_navigation_tests)
+            winui3style_navigation_tests
+            winui3style_scrollbar_tests)
         set_tests_properties(winui3style_dpi_${_level}_${_dpi_target} PROPERTIES
             ENVIRONMENT "${_winui3style_test_environment};QT_ENABLE_HIGHDPI_SCALING=1;QT_SCALE_FACTOR=${_factor}")
     endforeach()

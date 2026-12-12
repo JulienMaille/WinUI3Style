@@ -4,6 +4,7 @@
 
 #include "../src/lib/winui3frameproperties_p.h"
 #include "../src/lib/winui3surfaces_p.h"
+#include "../src/lib/winui3tokens_p.h"
 
 #include <QApplication>
 #include <QColor>
@@ -11,6 +12,7 @@
 #include <QEvent>
 #include <QImage>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QPalette>
 #include <QRect>
 #include <QScrollArea>
@@ -32,6 +34,7 @@ private slots:
     void init();
     void cleanup();
     void scrollBarContract();
+    void scrollBarHairlineColumns();
     void scrollBarHorizontalAndReentry();
     void scrollAreaScrollBarIntegration();
     void scrollBarBackdropChainContract();
@@ -168,6 +171,77 @@ void WinUI3ScrollBarTest::scrollBarContract()
     const QImage collapsed = bar.grab().toImage();
     QCOMPARE(collapsed.pixelColor(0, collapsed.height() / 2),
              bar.palette().color(QPalette::Window));
+}
+
+void WinUI3ScrollBarTest::scrollBarHairlineColumns()
+{
+    DisableAnimationsGuard animations;
+    QScrollBar bar(Qt::Vertical);
+    bar.setRange(0, 100);
+    bar.setPageStep(20);
+    bar.setValue(30);
+    bar.resize(12, 300);
+    bar.show();
+
+    const QColor background = bar.palette().color(QPalette::Window);
+    // Token/geometry pair for the pixel asserts below: the pinned thumb brush
+    // is ControlStrongFillColorDefault (black @114 Light / white @139 Dark)
+    // on the 12 px extent whose collapsed hairline sits at logical x=7..9.
+    const WinUI3::Private::Tokens t = WinUI3::Private::buildTokens(bar.palette());
+    QCOMPARE(t.strokeStrong.alpha(), t.dark ? 139 : 114);
+    QCOMPARE(bar.width(), 12);
+    // Mid-animation the hairline geometry is fractional. The pinned template's
+    // collapsed thumb is a solid 2 px bar, so it must still occupy exactly two
+    // equal columns - never an antialiased fringe on a third column.
+    const qreal progress = 0.01;
+    setFrame(&bar, "_winui_hover_progress", progress);
+    QStyleOptionSlider option;
+    option.initFrom(&bar);
+    option.orientation = bar.orientation();
+    option.minimum = bar.minimum();
+    option.maximum = bar.maximum();
+    option.sliderPosition = bar.sliderPosition();
+    option.sliderValue = bar.value();
+    option.pageStep = bar.pageStep();
+    option.upsideDown = false;
+    const QRect thumb = bar.style()->subControlRect(QStyle::CC_ScrollBar, &option,
+                                                    QStyle::SC_ScrollBarSlider, &bar);
+    const QImage image = bar.grab().toImage();
+    const qreal dpr = bar.devicePixelRatioF();
+    // Expected device columns from the pinned geometry at this progress:
+    // element = 8+4p, visible = element-6, leading = (12-element)/2+2(1-p)+3
+    // (the right edge is 9 at any progress). At p=0.01: logical 6.96..9.
+    const qreal elementThickness = 8.0 + 4.0 * progress;
+    const qreal visibleLeading = (12.0 - elementThickness) / 2.0 + 2.0 * (1.0 - progress) + 3.0;
+    const qreal visibleRight = visibleLeading + elementThickness - 6.0;
+    const int first = qRound(visibleLeading * dpr);
+    const int last = qRound(visibleRight * dpr) - 1;
+    // Sample the thumb's centre row, not its rounded top corner.
+    const int sampleY = qRound((thumb.center().y() + 0.5) * dpr) - 1;
+    QVERIFY(sampleY >= 0 && sampleY < image.height());
+    QCOMPARE(image.pixelColor(first - 1, sampleY), background);
+    QCOMPARE(image.pixelColor(first, sampleY), image.pixelColor(last, sampleY));
+    QVERIFY(image.pixelColor(first, sampleY) != background);
+    QCOMPARE(image.pixelColor(last + 1, sampleY), background);
+
+    // Same hairline under a fractional device scale (125%): logical x=7..9
+    // lands at device 8.75..11.25. Snapping only the logical origin still
+    // fringes; both device edges must land on whole pixels (columns 9..10).
+    QCOMPARE(bar.style()->pixelMetric(QStyle::PM_ScrollBarExtent, &option, &bar), 12);
+    QImage scaled(15, 375, QImage::Format_ARGB32);
+    scaled.fill(background);
+    QPainter painter(&scaled);
+    painter.scale(1.25, 1.25);
+    bar.style()->drawComplexControl(QStyle::CC_ScrollBar, &option, &painter, &bar);
+    painter.end();
+    const int scaledY = qRound((thumb.center().y() + 0.5) * 1.25) - 1;
+    const int scaledFirst = qRound(visibleLeading * 1.25);
+    const int scaledLast = qRound(visibleRight * 1.25) - 1;
+    QVERIFY(scaledY >= 0 && scaledY < scaled.height());
+    QCOMPARE(scaled.pixelColor(scaledFirst - 1, scaledY), background);
+    QCOMPARE(scaled.pixelColor(scaledFirst, scaledY), scaled.pixelColor(scaledLast, scaledY));
+    QVERIFY(scaled.pixelColor(scaledFirst, scaledY) != background);
+    QCOMPARE(scaled.pixelColor(scaledLast + 1, scaledY), background);
 }
 
 void WinUI3ScrollBarTest::scrollBarHorizontalAndReentry()
