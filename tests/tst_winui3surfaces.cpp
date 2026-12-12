@@ -344,8 +344,7 @@ void WinUI3SurfacesTest::editorSurfaceErasesStaleRowPixels()
     // between frames. Simulate backing-store reuse: prefill with stale
     // pixels, paint twice, and require the single-composite editor surface.
     const auto distance = [](const QColor &a, const QColor &b) {
-        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green())
-               + qAbs(a.blue() - b.blue());
+        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
     };
     const QColor stale(255, 0, 255);
     const auto expectedOver = [](const QColor &under, const QColor &over) {

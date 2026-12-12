@@ -729,7 +729,7 @@ void WinUI3ComboBoxTest::comboChevronGeometry()
         under.setAlpha(255);
         const auto inkDistance = [&under](const QColor &pixel) {
             return qAbs(pixel.red() - under.red()) + qAbs(pixel.green() - under.green())
-                   + qAbs(pixel.blue() - under.blue());
+                    + qAbs(pixel.blue() - under.blue());
         };
         QRect ink;
         for (int y = 0; y < image.height(); ++y) {

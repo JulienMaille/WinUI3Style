@@ -957,6 +957,7 @@ bool coveredPrimitive(QStyle::PrimitiveElement element)
     case QStyle::PE_IndicatorTabClose:
     case QStyle::PE_PanelTipLabel:
     case QStyle::PE_IndicatorToolBarSeparator:
+    case QStyle::PE_IndicatorToolBarHandle:
     case QStyle::PE_FrameDockWidget:
     case QStyle::PE_IndicatorDockWidgetResizeHandle:
     case QStyle::PE_PanelStatusBar:

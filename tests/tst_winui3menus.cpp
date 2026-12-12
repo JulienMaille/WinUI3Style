@@ -124,6 +124,7 @@ private slots:
     void groupBoxContract();
     void groupBoxTitleHonorsAlignment();
     void dockWidgetContract();
+    void toolBarHandlePaintsNoGlyph();
     void statusBarAndSizeGripContract();
     void menuDoubleOpenKeepsVisualParity();
     void comboRowKeepsSingleFlyoutSurfaceLayer();
@@ -883,6 +884,50 @@ void WinUI3MenusTest::groupBoxTitleHonorsAlignment()
              qPrintable(QStringLiteral("right title ink %1 did not move past left ink %2")
                                 .arg(rightInk)
                                 .arg(leftInk)));
+}
+
+void WinUI3MenusTest::toolBarHandlePaintsNoGlyph()
+{
+    // The movable-toolbar grip was the base style's bevel double-lines:
+    // WinUI's CommandBar has no grip glyph. The handle rect must remain as
+    // the drag affordance, but paint nothing inside it.
+    QMainWindow window;
+    QToolBar &bar = *window.addToolBar(QStringLiteral("Bar"));
+    bar.setMovable(true);
+    bar.addAction(QStringLiteral("New"));
+    bar.addAction(QStringLiteral("Save"));
+    bar.addSeparator();
+    bar.addAction(QStringLiteral("Open"));
+    window.resize(480, 200);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+    QStyleOptionToolBar option;
+    option.initFrom(&bar);
+    option.features = QStyleOptionToolBar::Movable;
+    option.state |= QStyle::State_Horizontal;
+    const QRect handle = bar.style()->subElementRect(QStyle::SE_ToolBarHandle, &option, &bar);
+    QVERIFY(handle.isValid());
+    QVERIFY(handle.width() > 0);
+    QCOMPARE(handle.width(),
+             bar.style()->pixelMetric(QStyle::PM_ToolBarHandleExtent, nullptr, &bar));
+
+    const QImage image = window.grab().toImage();
+    const QRect mapped =
+            QRect(bar.mapToGlobal(handle.topLeft()) - window.mapToGlobal(QPoint()), handle.size());
+    QColor surface;
+    bool first = true;
+    for (int y = mapped.top() + 1; y < mapped.bottom(); ++y) {
+        for (int x = mapped.left() + 1; x < mapped.right(); ++x) {
+            const QColor pixel = image.pixelColor(x, y);
+            if (first) {
+                surface = pixel;
+                first = false;
+            }
+            QCOMPARE(pixel, surface);
+        }
+    }
+    QVERIFY(!first);
 }
 
 void WinUI3MenusTest::dockWidgetContract()

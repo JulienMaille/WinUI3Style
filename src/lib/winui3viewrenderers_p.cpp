@@ -456,7 +456,8 @@ bool drawChromePrimitive(const Style *, QStyle::PrimitiveElement element,
         && element != QStyle::PE_PanelStatusBar && element != QStyle::PE_IndicatorArrowDown
         && element != QStyle::PE_IndicatorArrowLeft && element != QStyle::PE_IndicatorArrowRight
         && element != QStyle::PE_IndicatorArrowUp && element != QStyle::PE_Frame
-        && element != QStyle::PE_IndicatorToolBarSeparator)
+        && element != QStyle::PE_IndicatorToolBarSeparator
+        && element != QStyle::PE_IndicatorToolBarHandle)
         return false;
     using namespace WinUI3::Private;
     const WinUI3::Private::Tokens t = tokens(option->palette);
@@ -561,6 +562,14 @@ bool drawChromePrimitive(const Style *, QStyle::PrimitiveElement element,
             return true;
         }
         return false;
+    }
+
+    if (element == QStyle::PE_IndicatorToolBarHandle) {
+        // WinUI's CommandBar has no drag-grip glyph (same precedent as the
+        // size grip, issue #110): paint nothing and let the base style's
+        // bevel lines go. The SE_ToolBarHandle rect still reserves the
+        // drag affordance and Qt's SizeAll cursor over it.
+        return true;
     }
 
     // PE_IndicatorToolBarSeparator
