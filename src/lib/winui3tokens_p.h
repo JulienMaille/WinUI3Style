@@ -156,6 +156,9 @@ constexpr int DockTitleButtonGap = 1;
 // metrics, issue #275): 32 px header in both densities, 32 px button slots,
 // 16 px glyphs.
 constexpr int MdiTitleHeight = 32;
+// Compact density follows the dock-title rule (editor minima 32/24): the
+// header drops to 24 px and the inset button slots shrink with it.
+constexpr int MdiCompactTitleHeight = 24;
 constexpr int MdiTitleButtonExtent = 32;
 constexpr int MdiTitleIconExtent = 16;
 constexpr int VeiledCardAlpha = 178;

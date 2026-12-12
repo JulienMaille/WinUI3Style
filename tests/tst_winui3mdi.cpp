@@ -50,6 +50,8 @@ void WinUI3MdiTest::initTestCase()
 void WinUI3MdiTest::init()
 {
     resetStandardWinUI3TestStyle();
+    if (auto *style = qobject_cast<WinUI3::Style *>(qApp->style()))
+        style->setDensityMode(WinUI3::DensityMode::Standard);
 }
 
 void WinUI3MdiTest::cleanup()
@@ -133,16 +135,22 @@ void WinUI3MdiTest::mdiTitleBarGeometry()
     fixture->host->show();
     QVERIFY(QTest::qWaitForWindowExposed(fixture->host.get()));
 
-    QCOMPARE(style->pixelMetric(QStyle::PM_TitleBarHeight, nullptr, fixture->sub),
-             WinUI3::Private::MdiTitleHeight);
+    // Compact follows the dock-title rule (32/24): slots shrink with the
+    // header, glyphs stay 16 px, close stays flush full-height.
+    const int expectedHeight =
+            compact ? WinUI3::Private::MdiCompactTitleHeight : WinUI3::Private::MdiTitleHeight;
+    const int buttonSize = expectedHeight - 4;
+    const int closeWidth = qMin(WinUI3::Private::MdiTitleButtonExtent, expectedHeight);
+    QCOMPARE(style->pixelMetric(QStyle::PM_TitleBarHeight, nullptr, fixture->sub), expectedHeight);
     QCOMPARE(WinUI3::Private::MdiTitleHeight, 32);
+    QCOMPARE(WinUI3::Private::MdiCompactTitleHeight, 24);
     QCOMPARE(style->pixelMetric(QStyle::PM_TitleBarButtonSize, nullptr, fixture->sub), 32);
     QCOMPARE(style->pixelMetric(QStyle::PM_TitleBarButtonIconSize, nullptr, fixture->sub), 16);
     QCOMPARE(style->pixelMetric(QStyle::PM_MdiSubWindowFrameWidth, nullptr, fixture->sub), 1);
     QCOMPARE(style->styleHint(QStyle::SH_TitleBar_NoBorder, nullptr, fixture->sub), 1);
     QCOMPARE(style->styleHint(QStyle::SH_TitleBar_AutoRaise, nullptr, fixture->sub), 1);
 
-    const QRect rect(0, 0, 400, 32);
+    const QRect rect(0, 0, 400, expectedHeight);
     const QStyleOptionTitleBar option = titleBarOption(fixture->sub, rect);
     const auto rectOf = [&](QStyle::SubControl subControl) {
         return style->subControlRect(QStyle::CC_TitleBar, &option, subControl, fixture->sub);
@@ -152,10 +160,10 @@ void WinUI3MdiTest::mdiTitleBarGeometry()
     const QRect maxButton = rectOf(QStyle::SC_TitleBarMaxButton);
     const QRect closeButton = rectOf(QStyle::SC_TitleBarCloseButton);
     const QRect label = rectOf(QStyle::SC_TitleBarLabel);
-    QCOMPARE(sysMenu.size(), QSize(28, 28));
-    QCOMPARE(minButton.size(), QSize(28, 28));
-    QCOMPARE(maxButton.size(), QSize(28, 28));
-    QCOMPARE(closeButton.size(), QSize(32, 32));
+    QCOMPARE(sysMenu.size(), QSize(buttonSize, buttonSize));
+    QCOMPARE(minButton.size(), QSize(buttonSize, buttonSize));
+    QCOMPARE(maxButton.size(), QSize(buttonSize, buttonSize));
+    QCOMPARE(closeButton.size(), QSize(closeWidth, expectedHeight));
     QVERIFY(!rectOf(QStyle::SC_TitleBarNormalButton).isValid()
             || rectOf(QStyle::SC_TitleBarNormalButton).isEmpty());
     QVERIFY(!rectOf(QStyle::SC_TitleBarShadeButton).isValid()
@@ -173,18 +181,18 @@ void WinUI3MdiTest::mdiTitleBarGeometry()
         QCOMPARE(closeButton.right(), rect.right());
         QCOMPARE(maxButton.right(), closeButton.left() - 3);
         QCOMPARE(minButton.right(), maxButton.left() - 3);
-        QCOMPARE(label.left(), 32);
+        QCOMPARE(label.left(), buttonSize + 4);
         QCOMPARE(label.right(), minButton.left() - 1);
     } else {
         QCOMPARE(sysMenu.right(), rect.right() - 2);
         QCOMPARE(closeButton.left(), rect.left());
         QCOMPARE(maxButton.left(), closeButton.right() + 3);
         QCOMPARE(minButton.left(), maxButton.right() + 3);
-        QCOMPARE(label.right(), rect.right() - 32);
+        QCOMPARE(label.right(), rect.right() - (buttonSize + 4));
         QCOMPARE(label.left(), minButton.right() + 1);
     }
     QCOMPARE(label.top(), 0);
-    QCOMPARE(label.height(), 32);
+    QCOMPARE(label.height(), expectedHeight);
 
     const QRect parts[] = { sysMenu, minButton, maxButton, closeButton, label };
     for (int i = 0; i < 5; ++i)
@@ -450,6 +458,11 @@ void WinUI3MdiTest::mdiLargeFontTitleBar()
                                               QStyle::SC_TitleBarLabel, fixture->sub);
     QVERIFY(!label.intersects(closeSlot));
     QCOMPARE(label.height(), expected);
+
+    style->setDensityMode(WinUI3::DensityMode::Compact);
+    const int expectedCompact =
+            qMax(WinUI3::Private::MdiCompactTitleHeight, QFontMetrics(font).height() + 4);
+    QCOMPARE(style->pixelMetric(QStyle::PM_TitleBarHeight, nullptr, fixture->sub), expectedCompact);
 }
 
 QTEST_MAIN(WinUI3MdiTest)

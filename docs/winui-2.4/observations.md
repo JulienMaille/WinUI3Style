@@ -148,9 +148,10 @@ close; and TabView creates no tab context menu (applications supply one). Qt's
 WinUI has no MDI host, so the `QMdiSubWindow` header is a consistency extension
 built from the pinned `TitleBar_themeresources.xaml` / `TitleBar.xaml` metrics
 of the same snapshot (`9f89c2da`): standard height 32 px (`TitleBarCompactHeight`;
-the pinned `DensityStyles/Compact.xaml` carries no TitleBar override, so 32 px
-holds in both densities), icon max 16×16 (`TitleBarIconMaxWidth/Height`), left
-padding 2, icon-to-title margin 16 (`TitleBarIconMargin`), title margin 8,
+the pinned `DensityStyles/Compact.xaml` carries no TitleBar override). The
+project Compact density nevertheless follows the dock-title rule (32/24 editor
+minima): the MDI header is 24 px there, with slots shrinking to match. Icon max
+16×16 (`TitleBarIconMaxWidth/Height`), left padding 2, icon-to-title margin 16 (`TitleBarIconMargin`), title margin 8,
 deactivated opacity 0.5 with `TitleBarDeactivatedForegroundBrush` =
 `TextFillColorTertiaryBrush` (active foreground is `TextFillColorPrimaryBrush`).
 Header buttons in the template are full-height backplates with a 2 px margin

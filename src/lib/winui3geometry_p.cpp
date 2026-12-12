@@ -177,11 +177,14 @@ std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QStyleOpti
         return (DockTitleButtonExtent - DockTitleIconExtent) / 2;
     case QStyle::PM_TitleBarHeight: {
         // TitleBarCompactHeight 32 (pinned TitleBar_themeresources.xaml; the
-        // pinned Compact density style has no TitleBar override), growing
-        // only for larger fonts like the dock title.
+        // pinned Compact density style has no TitleBar override). The project
+        // Compact density instead follows the dock-title rule (32/24 editor
+        // minima): 24 px, growing only for larger fonts like the dock title.
         const int fontHeight = option ? option->fontMetrics.height()
                                       : (widget ? widget->fontMetrics().height() : 0);
-        return qMax(MdiTitleHeight, fontHeight + 12);
+        return densityModeFor(widget) == DensityMode::Compact
+                ? qMax(MdiCompactTitleHeight, fontHeight + 4)
+                : qMax(MdiTitleHeight, fontHeight + 12);
     }
     case QStyle::PM_TitleBarButtonSize:
         return MdiTitleButtonExtent;
@@ -518,8 +521,9 @@ std::optional<QRect> complexControlRect(QStyle::ComplexControl control,
                     continue;
                 QRect slotRect;
                 if (trailing[i].first == QStyle::SC_TitleBarCloseButton) {
-                    slotRect = QRect(stackRight - MdiTitleButtonExtent + 1, rect.top(),
-                                     MdiTitleButtonExtent, rect.height());
+                    const int closeWidth = qMin(MdiTitleButtonExtent, rect.height());
+                    slotRect = QRect(stackRight - closeWidth + 1, rect.top(), closeWidth,
+                                     rect.height());
                 } else {
                     slotRect = QRect(stackRight - 2 - buttonSize + 1, rect.top() + 2, buttonSize,
                                      buttonSize);
@@ -531,7 +535,7 @@ std::optional<QRect> complexControlRect(QStyle::ComplexControl control,
                 stackRight = slotRect.left() - 1;
             }
             if (subControl == QStyle::SC_TitleBarLabel) {
-                const int left = rect.left() + (sysMenu ? 32 : 16);
+                const int left = rect.left() + (sysMenu ? buttonSize + 4 : 16);
                 return visual(
                         QRect(left, rect.top(), qMax(0, stackRight - left + 1), rect.height()));
             }
