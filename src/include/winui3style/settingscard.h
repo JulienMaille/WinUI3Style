@@ -118,6 +118,7 @@ private:
     QString m_trailingWidgetName;
     QString m_expandableWidgetName;
     QMetaObject::Connection m_expandableDestroyedConnection;
+    QMetaObject::Connection m_trailingDestroyedConnection;
     qreal m_expansionProgress = 0.0;
     int m_expandableContentHeight = 0;
     int m_expandableContentWidth = -1;
