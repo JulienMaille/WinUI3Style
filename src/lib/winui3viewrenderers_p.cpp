@@ -447,12 +447,15 @@ bool drawWidgetBackdropPrimitive(const Style *style, const QStyleOption *option,
     return true;
 }
 
-// Shared splitter/dock-resize grip geometry: centered capsule, 1px at rest
-// thickening on hover/press. The hover color differs per host: splitters
-// reach the secondary stroke, dock handles reach accent (matching the
-// toolbar grip hover).
+// Shared splitter/dock-resize grip geometry: centered capsule, thin at
+// rest thickening on hover/press. The hover color differs per host:
+// splitters reach the secondary stroke, dock handles reach accent
+// (matching the toolbar grip hover). Dock handles also get a shorter,
+// thicker fill (the CommunityToolkit sizer pill in the WinUI Gallery is
+// a small centered capsule, not a long rail).
 static void drawSplitterGrip(const QStyleOption *option, QPainter *painter, const QWidget *widget,
-                             const QColor &hoverColor)
+                             const QColor &hoverColor, qreal maxLength = 100.0,
+                             qreal baseThickness = 1.0)
 {
     const Tokens t = tokens(option->palette);
     const qreal hover =
@@ -461,16 +464,16 @@ static void drawSplitterGrip(const QStyleOption *option, QPainter *painter, cons
             progress(widget, pressProperty, option->state & QStyle::State_Sunken ? 1.0 : 0.0);
     QColor color = mix(t.splitterStroke, hoverColor, hover);
     color = mix(color, t.accentFill, press);
-    const qreal thickness = 1.0 + hover + press;
+    const qreal thickness = baseThickness + hover + press;
     const bool horizontal = option->state & QStyle::State_Horizontal;
     QRectF handle;
     if (horizontal) {
-        const qreal length = qMin<qreal>(100.0, qMax(0, option->rect.height() - 12));
+        const qreal length = qMin<qreal>(maxLength, qMax(0, option->rect.height() - 12));
         const QRectF splitterRect(option->rect);
         handle = QRectF(splitterRect.center().x() - thickness / 2.0,
                         splitterRect.center().y() - length / 2.0, thickness, length);
     } else {
-        const qreal length = qMin<qreal>(100.0, qMax(0, option->rect.width() - 12));
+        const qreal length = qMin<qreal>(maxLength, qMax(0, option->rect.width() - 12));
         const QRectF splitterRect(option->rect);
         handle = QRectF(splitterRect.center().x() - length / 2.0,
                         splitterRect.center().y() - thickness / 2.0, length, thickness);
@@ -1452,7 +1455,8 @@ bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
         // carries the real handle state, so resolve hover/press from that.
         // Unlike CE_Splitter (secondary stroke on hover), the dock grip
         // reaches accent on hover, matching the toolbar grip.
-        drawSplitterGrip(&splitter, painter, nullptr, tokens(splitter.palette).accentFill);
+        drawSplitterGrip(&splitter, painter, nullptr, tokens(splitter.palette).accentFill, 36.0,
+                         2.0);
         return true;
     }
 

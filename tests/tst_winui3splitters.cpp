@@ -291,8 +291,7 @@ void WinUI3SplitterTest::dockResizeHandleHoverUsesAccent()
     const auto t = WinUI3::Private::tokens(dock->palette());
     const QColor background = dock->palette().color(QPalette::Window);
     const auto distance = [](const QColor &a, const QColor &b) {
-        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green())
-               + qAbs(a.blue() - b.blue());
+        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
     };
     const auto renderGrip = [&](QStyle::PrimitiveElement element, QStyle::State extra) {
         QImage image(40, 130, QImage::Format_ARGB32_Premultiplied);
@@ -306,19 +305,21 @@ void WinUI3SplitterTest::dockResizeHandleHoverUsesAccent()
         return image;
     };
 
-    const QImage dockHover = renderGrip(QStyle::PE_IndicatorDockWidgetResizeHandle,
-                                        QStyle::State_MouseOver);
+    const QImage dockHover =
+            renderGrip(QStyle::PE_IndicatorDockWidgetResizeHandle, QStyle::State_MouseOver);
     const QPoint center(13, 65);
     QColor accentComposite = WinUI3::Private::mix(background, t.accentFill, t.accentFill.alphaF());
     accentComposite.setAlpha(255);
     QVERIFY2(distance(dockHover.pixelColor(center), accentComposite) <= 12,
              qPrintable(QStringLiteral("dock hover grip %1 vs accent composite %2")
-                                .arg(dockHover.pixelColor(center).name(),
-                                     accentComposite.name())));
+                                .arg(dockHover.pixelColor(center).name(), accentComposite.name())));
+    // The dock fill is a short capsule (36px), not the splitter's 100px rail.
+    QCOMPARE(dockHover.pixelColor(13, 20), background);
+    QCOMPARE(dockHover.pixelColor(13, 110), background);
 
     const QImage dockRest = renderGrip(QStyle::PE_IndicatorDockWidgetResizeHandle, QStyle::State());
-    QColor restComposite = WinUI3::Private::mix(background, t.splitterStroke,
-                                                t.splitterStroke.alphaF());
+    QColor restComposite =
+            WinUI3::Private::mix(background, t.splitterStroke, t.splitterStroke.alphaF());
     restComposite.setAlpha(255);
     QVERIFY2(distance(dockRest.pixelColor(center), restComposite) <= 12,
              qPrintable(QStringLiteral("dock rest grip %1 vs splitter stroke composite %2")
