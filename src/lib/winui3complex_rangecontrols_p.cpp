@@ -285,7 +285,31 @@ bool drawRangeComplexControl(const Style *style, QStyle::ComplexControl control,
             else
                 visualThumb.setWidth(visibleThickness);
             const QColor thumbColor = t.strokeStrong;
-            roundedRect(painter, visualThumb, thumbColor, Qt::transparent,
+            QRectF thumbToPaint = visualThumb;
+            if (visibleThickness <= 2.5) {
+                // The collapsed thumb is a solid 2 px hairline in the pinned
+                // template. Antialiasing it at fractional geometry (a hover
+                // midpoint, or a fractional device scale) splits it into
+                // unequal columns with a faint third column - the reference
+                // bar is crisp. Snap both device edges (not just the logical
+                // origin, snappedRect) to whole device pixels; at DPR 1 and
+                // rest this is the identity, so settled pixels are unchanged.
+                const QTransform device = painter->deviceTransform();
+                const qreal sx = qAbs(device.m11());
+                const qreal sy = qAbs(device.m22());
+                if (device.isInvertible() && sx > 0.0 && sy > 0.0 && qIsFinite(sx)
+                    && qIsFinite(sy)) {
+                    const QRectF physical = device.map(visualThumb).boundingRect();
+                    const int left = qRound(physical.left());
+                    const int top = qRound(physical.top());
+                    const int right = qMax(left + 1, qRound(physical.right()));
+                    const int bottom = qMax(top + 1, qRound(physical.bottom()));
+                    thumbToPaint = device.inverted()
+                                           .map(QRectF(left, top, right - left, bottom - top))
+                                           .boundingRect();
+                }
+            }
+            roundedRect(painter, thumbToPaint, thumbColor, Qt::transparent,
                         qMin(3.0, visibleThickness / 2.0));
 
             if (expanded > 0.001) {
