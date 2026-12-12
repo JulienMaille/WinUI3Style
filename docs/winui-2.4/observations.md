@@ -495,3 +495,19 @@ fails all four Light Standard/Compact × inline/popup rows before the fix and
 passes all eight Light/Dark rows after it. Each row checks both captions in rest,
 hover, pressed, and disabled states, with exact token and rendered-ink checks.
 Native Windows compositor and official Gallery comparisons remain unverified.
+
+
+Mapping declarations 2026-12-11 (METHODOLOGY section 1; no implementation or
+WinUI-fidelity claim): `QGraphicsView` maps only its viewport chrome to
+[ScrollViewer_themeresources.xaml](https://github.com/microsoft/microsoft-ui-xaml/blob/9f89c2da5a5502c263d9268fee224697c47ecb6e/controls/dev/CommonStyles/ScrollViewer_themeresources.xaml)
+plus the layout-only [Canvas](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.controls.canvas),
+with scene items left not covered; `QColumnView` inherits the ListView row and
+uses the pinned DividerStrokeColorDefaultBrush for its Qt-specific column
+separator; `QMdiArea`/`QMdiSubWindow` keeps Qt window management and can borrow
+the pinned TabView strip for tabified subwindows; `QFileDialog` delegates to the
+[system file pickers](https://learn.microsoft.com/en-us/windows/apps/develop/files/using-file-folder-pickers)
+with no QStyle entry point; `QColorDialog` maps to the pinned
+[ColorPicker.xaml](https://github.com/microsoft/microsoft-ui-xaml/blob/9f89c2da5a5502c263d9268fee224697c47ecb6e/controls/dev/ColorPicker/ColorPicker.xaml)
+for the picker widget but keeps Qt's spectrum; `QFontDialog`, `QInputDialog` and
+`QProgressDialog` are ContentDialog compositions of existing mapped controls,
+with no separate WinUI template claimed for font choice or progress dialogs.
