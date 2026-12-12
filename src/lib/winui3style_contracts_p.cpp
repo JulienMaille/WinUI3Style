@@ -769,6 +769,11 @@ int styleHint(const Style *style, QStyle::StyleHint hint, const QStyleOption *op
         // clips PE_FrameWindow below the header, so the header draws the
         // top frame outline itself.
         return 1;
+    case QStyle::SH_TitleBar_AutoRaise:
+        // QMdiSubWindow only reports State_MouseOver/activeSubControls for
+        // title-bar buttons when this hint is on; QCommonStyle's default
+        // (off) left the header hover fills unreachable in real paints.
+        return 1;
     case QStyle::SH_Widget_Animate:
         return Style::animationsAllowed() ? 1 : 0;
     case QStyle::SH_ScrollBar_Transient:

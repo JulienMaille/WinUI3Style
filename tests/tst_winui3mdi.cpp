@@ -140,6 +140,7 @@ void WinUI3MdiTest::mdiTitleBarGeometry()
     QCOMPARE(style->pixelMetric(QStyle::PM_TitleBarButtonIconSize, nullptr, fixture->sub), 16);
     QCOMPARE(style->pixelMetric(QStyle::PM_MdiSubWindowFrameWidth, nullptr, fixture->sub), 1);
     QCOMPARE(style->styleHint(QStyle::SH_TitleBar_NoBorder, nullptr, fixture->sub), 1);
+    QCOMPARE(style->styleHint(QStyle::SH_TitleBar_AutoRaise, nullptr, fixture->sub), 1);
 
     const QRect rect(0, 0, 400, 32);
     const QStyleOptionTitleBar option = titleBarOption(fixture->sub, rect);
@@ -408,6 +409,22 @@ void WinUI3MdiTest::mdiTitleBarInteraction()
     QCoreApplication::processEvents();
 
     QPointer<QMdiSubWindow> guard(sub);
+    // Real hover: moving over the close button must paint the caption red
+    // (Qt only reports it with SH_TitleBar_AutoRaise on).
+    {
+        const QRect closeSlot = style->subControlRect(QStyle::CC_TitleBar, &option,
+                                                      QStyle::SC_TitleBarCloseButton, sub);
+        QTest::mouseMove(sub, closeSlot.center());
+        QCoreApplication::processEvents();
+        const auto t = WinUI3::Private::tokens(sub->palette());
+        const QImage hoverGrab = sub->grab().toImage();
+        const qreal dpr = sub->devicePixelRatioF();
+        QCOMPARE(hoverGrab
+                         .pixelColor(qRound((closeSlot.left() + 1) * dpr),
+                                     qRound(closeSlot.center().y() * dpr))
+                         .rgb(),
+                 t.captionCloseHover.rgb());
+    }
     clickButton(QStyle::SC_TitleBarCloseButton);
     QVERIFY2(guard.isNull() || !guard->isVisible(), "close button did not close the subwindow");
 }
