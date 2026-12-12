@@ -161,12 +161,64 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
         // ("Docum..." live). First-open popup tests still guard the
         // mapped metric after any sizeFromContents change
         // (METHODOLOGY §1).
-        const QFontMetrics metrics(option->fontMetrics);
+        // Memoize the scan: sizeFromContents backs sizeHint(), which layout
+        // queries repeatedly, and shaping every item text per query makes
+        // population O(n^2). A small ring keyed by combo, model, font and
+        // a fingerprint of row texts/icon presence (any content change
+        // misses) bounds the retained variants.
+        struct ComboMetricsEntry
+        {
+            const QComboBox *combo = nullptr;
+            const QAbstractItemModel *model = nullptr;
+            int count = -1;
+            quint64 fontKey = 0;
+            quint64 fingerprint = 0;
+            int longest = 0;
+            bool anyIcon = false;
+        };
+        static thread_local ComboMetricsEntry entries[8];
+        static thread_local std::size_t nextEntry = 0;
+        quint64 fingerprint = 1469598103934665603ull;
+        for (int row = 0; row < combo->count(); ++row) {
+            fingerprint ^= qHash(combo->itemText(row), static_cast<uint>(fingerprint));
+            fingerprint ^=
+                    combo->itemIcon(row).isNull() ? 0x9e3779b97f4a7c15ull : 0xc2b2ae3d27d4eb4full;
+            fingerprint *= 1099511628211ull;
+        }
+        quint64 fontKey = 1469598103934665603ull;
+        const auto mixMetric = [&fontKey](int value) {
+            fontKey ^= static_cast<quint64>(static_cast<uint>(value));
+            fontKey *= 1099511628211ull;
+        };
+        mixMetric(option->fontMetrics.ascent());
+        mixMetric(option->fontMetrics.descent());
+        mixMetric(option->fontMetrics.height());
+        mixMetric(option->fontMetrics.leading());
+        mixMetric(option->fontMetrics.averageCharWidth());
+        mixMetric(option->fontMetrics.horizontalAdvance(QStringLiteral("WmgyQq08")));
         int longest = 0;
         bool anyIcon = false;
-        for (int row = 0; row < combo->count(); ++row) {
-            longest = qMax(longest, metrics.horizontalAdvance(combo->itemText(row)));
-            anyIcon = anyIcon || !combo->itemIcon(row).isNull();
+        bool cached = false;
+        for (const ComboMetricsEntry &entry : entries) {
+            if (entry.combo == combo && entry.model == combo->model()
+                && entry.count == combo->count() && entry.fontKey == fontKey
+                && entry.fingerprint == fingerprint) {
+                longest = entry.longest;
+                anyIcon = entry.anyIcon;
+                cached = true;
+                break;
+            }
+        }
+        if (!cached) {
+            const QFontMetrics metrics(option->fontMetrics);
+            for (int row = 0; row < combo->count(); ++row) {
+                longest = qMax(longest, metrics.horizontalAdvance(combo->itemText(row)));
+                anyIcon = anyIcon || !combo->itemIcon(row).isNull();
+            }
+            ComboMetricsEntry &entry = entries[nextEntry++ % std::size(entries)];
+            entry = {
+                combo, combo->model(), combo->count(), fontKey, fingerprint, longest, anyIcon
+            };
         }
         int need = longest + density.comboEditLeftPadding + density.comboArrowWidth;
         if (anyIcon)

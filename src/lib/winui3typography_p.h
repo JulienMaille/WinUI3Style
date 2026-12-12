@@ -62,9 +62,14 @@ inline QFont winuiStrongFont(const QFont &base, int pixelSize = 0)
     const QString family = font.family();
     const bool styleOwned = family == QLatin1String(VariableFontFamily)
             || family == QLatin1String(TextFontFamily) || family == QLatin1String(StaticFontFamily);
-    const QString generic = winuiVariableFontFamily();
-    if (styleOwned && !generic.isEmpty() && qEnvironmentVariableIsEmpty("WINUI3STYLE_APP_FONT"))
-        font.setFamily(generic);
+    if (styleOwned && qEnvironmentVariableIsEmpty("WINUI3STYLE_APP_FONT")) {
+        // Enumerate the font families only once the cheap checks pass:
+        // this runs from paint paths, where the list scan is pure waste
+        // for application-owned fonts and the env override.
+        const QString generic = winuiVariableFontFamily();
+        if (!generic.isEmpty())
+            font.setFamily(generic);
+    }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
     // Qt does not itself map the requested size onto the optical-size axis;
