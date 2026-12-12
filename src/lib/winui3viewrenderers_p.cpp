@@ -457,8 +457,19 @@ bool drawWidgetBackdropPrimitive(const Style *style, const QStyleOption *option,
 static void drawSplitterGrip(const QStyleOption *option, QPainter *painter, const QWidget *widget)
 {
     const Tokens t = tokens(option->palette);
-    const qreal hover =
-            progress(widget, hoverProperty, option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
+    // Hover is handle-local: the painted widget for CE_Splitter is the
+    // splitter, whose hover frame also rises over the panes (ancestor
+    // Enter), so the grip must key off the pointer being over the handle
+    // rect in the painter's own widget. Synthetic paints onto QImage
+    // (tests) have no widget device and keep the frame/state fallback.
+    const QWidget *gripWidget = painter->device()->devType() == QInternal::Widget
+            ? static_cast<const QWidget *>(painter->device())
+            : nullptr;
+    const qreal hover = gripWidget
+            ? (option->rect.contains(gripWidget->mapFromGlobal(QCursor::pos()))
+                       ? progress(gripWidget, hoverProperty, 1.0)
+                       : 0.0)
+            : progress(widget, hoverProperty, option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
     const qreal press =
             progress(widget, pressProperty, option->state & QStyle::State_Sunken ? 1.0 : 0.0);
     QColor color = mix(t.splitterStrokeHover, t.accentFill, qMax(hover, press));

@@ -19,6 +19,7 @@
 #include <QStyleOption>
 #include <QStyleOptionSlider>
 #include <QSplitter>
+#include <QTextEdit>
 #include <QTest>
 #include <QWidget>
 #include <QtMath>
@@ -34,6 +35,7 @@ private slots:
     void init();
     void cleanup();
     void splitterHandleContract();
+    void splitterGripHoverOnlyOnHandle();
     void splitterGripPixelAlignment();
     void splitterUsesDividerBrush();
     void dockResizeHandleHoverUsesAccent();
@@ -107,6 +109,98 @@ void WinUI3SplitterTest::splitterHandleContract()
     QVERIFY(vertical.sizes().at(0) >= 0);
     vertical.moveSplitter(vertical.height() + 1000, 1);
     QVERIFY(vertical.sizes().at(1) >= 0);
+}
+
+void WinUI3SplitterTest::splitterGripHoverOnlyOnHandle()
+{
+    // Live defect: hovering either pane lit the splitter grip with the
+    // hover color. Mechanism: entering a pane fires Enter on the splitter
+    // (ancestor), so the splitter-wide hover frame rises and CE_Splitter
+    // paints from it. The grip must key off the pointer being over the
+    // handle rect itself. The dock resize grip shares the helper, so the
+    // same pane-hover check runs against the dock separator.
+    ExposedSplitter splitter(Qt::Horizontal);
+    auto *left = new QTextEdit(QStringLiteral("Left"));
+    auto *right = new QTextEdit(QStringLiteral("Right"));
+    splitter.addWidget(left);
+    splitter.addWidget(right);
+    splitter.resize(420, 120);
+    splitter.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&splitter));
+    auto *handle = splitter.handle(1);
+    QVERIFY(handle);
+
+    const auto t = WinUI3::Private::tokens(handle->palette());
+    const QColor background = handle->palette().color(QPalette::Window);
+    const auto distance = [](const QColor &a, const QColor &b) {
+        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
+    };
+    QColor restComposite =
+            WinUI3::Private::mix(background, t.splitterStrokeHover, t.splitterStrokeHover.alphaF());
+    restComposite.setAlpha(255);
+    QColor accentComposite = WinUI3::Private::mix(background, t.accentFill, t.accentFill.alphaF());
+    accentComposite.setAlpha(255);
+    const auto gripPixel = [&]() {
+        const QImage image = handle->grab().toImage();
+        return image.pixelColor(image.width() / 2, image.height() / 2);
+    };
+
+    // Known rest state: no widget currently entered.
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(handle, &leave);
+    QCoreApplication::sendEvent(&splitter, &leave);
+    QCoreApplication::sendEvent(left, &leave);
+    QTRY_VERIFY(frameReal(&splitter, "_winui_hover_progress") < 0.01);
+    QTRY_VERIFY(frameReal(handle, "_winui_hover_progress") < 0.01);
+    QVERIFY2(distance(gripPixel(), restComposite) <= 12, "rest grip");
+
+    // Hovering a pane raises the splitter-wide hover frame (the live
+    // mechanism); the grip must nevertheless stay at rest.
+    QTest::mouseMove(left, left->rect().center());
+    QTRY_VERIFY(frameReal(&splitter, "_winui_hover_progress") > 0.99);
+    QVERIFY2(distance(gripPixel(), restComposite) <= 12,
+             qPrintable(QStringLiteral("pane-hover grip %1 vs rest %2 (accent %3)")
+                                .arg(gripPixel().name(), restComposite.name(),
+                                     accentComposite.name())));
+
+    // Hovering the handle itself reaches accent.
+    QTest::mouseMove(handle, handle->rect().center());
+    QTRY_VERIFY(frameReal(handle, "_winui_hover_progress") > 0.99);
+    QVERIFY2(distance(gripPixel(), accentComposite) <= 12,
+             qPrintable(QStringLiteral("handle-hover grip %1 vs accent %2")
+                                .arg(gripPixel().name(), accentComposite.name())));
+
+    // The dock resize grip shares the helper: hovering dock content must
+    // not light the separator grip either.
+    QMainWindow host;
+    host.setCentralWidget(new QLabel(QStringLiteral("Center")));
+    auto *dock = new QDockWidget(QStringLiteral("Inspector"), &host);
+    dock->setWidget(new QLabel(QStringLiteral("Dock content")));
+    dock->setMinimumWidth(180);
+    host.addDockWidget(Qt::RightDockWidgetArea, dock);
+    host.resize(800, 300);
+    host.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&host));
+    const int sepX = host.width() - dock->width() - 3;
+    QVERIFY(sepX > 2);
+    const auto dockGripBest = [&]() {
+        const QImage image = host.grab().toImage();
+        int bestRest = 1000000;
+        int bestAccent = 1000000;
+        for (int y = 30; y < image.height() - 10; ++y) {
+            for (int x = qMax(0, sepX - 2); x <= qMin(image.width() - 1, sepX + 8); ++x) {
+                const QColor pixel = image.pixelColor(x, y);
+                bestRest = qMin(bestRest, distance(pixel, restComposite));
+                bestAccent = qMin(bestAccent, distance(pixel, accentComposite));
+            }
+        }
+        return qMakePair(bestRest, bestAccent);
+    };
+    QTest::mouseMove(dock->widget(), dock->widget()->rect().center());
+    QTest::qWait(400);
+    const auto dockBest = dockGripBest();
+    QVERIFY2(dockBest.first < dockBest.second,
+             "dock grip lit by content hover (closer to accent than to rest)");
 }
 
 void WinUI3SplitterTest::splitterGripPixelAlignment()
