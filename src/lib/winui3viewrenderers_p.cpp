@@ -33,6 +33,7 @@
 #include <QCompleter>
 #include <QLCDNumber>
 #include <QListView>
+#include <QMdiSubWindow>
 #include <QPainter>
 #include <QPainterPath>
 #include <QProgressBar>
@@ -1349,6 +1350,20 @@ bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
              enabled ? (hovered || pressed ? t.textPrimary : t.textSecondary) : t.textDisabled)
                 .paint(painter, button.adjusted(5, 5, -5, -5), Qt::AlignCenter,
                        enabled ? QIcon::Normal : QIcon::Disabled);
+        return true;
+    }
+
+    if (element == QStyle::PE_FrameWindow) {
+        // Owned only for QMdiSubWindow (partial element, see coveredPrimitive
+        // notes): card surface + outline around the whole subwindow. Qt clips
+        // the header band out of this call in the normal path (the header
+        // paints its top outline itself); the fill only reaches the frame
+        // margins and the maximized-without-title-bar case.
+        if (!qobject_cast<const QMdiSubWindow *>(widget))
+            return false;
+        const Tokens t = tokens(option->palette);
+        roundedRect(painter, QRectF(option->rect).adjusted(0, 0, -1, -1), t.surface, t.cardStroke,
+                    ControlRadius);
         return true;
     }
 

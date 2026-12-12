@@ -76,6 +76,9 @@ QSet<QString> coveredList(const QString &sources, const QString &functionName)
 const QSet<QString> &partialElements()
 {
     static const QSet<QString> partial = {
+        // Owned only for QMdiSubWindow (issue #275); other widgets keep the
+        // base frame.
+        QStringLiteral("PE_FrameWindow"),
         // Generic QFrame keeps the base frame; the style owns popup windows,
         // item views and rich-text editors.
         QStringLiteral("PE_Frame"),

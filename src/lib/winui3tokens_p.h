@@ -152,6 +152,12 @@ constexpr int DockTitleInset = 8;
 constexpr int DockTitleButtonExtent = 16;
 constexpr int DockTitleIconExtent = 10;
 constexpr int DockTitleButtonGap = 1;
+// QMdiSubWindow header (consistency extension from the pinned TitleBar
+// metrics, issue #275): 32 px header in both densities, 32 px button slots,
+// 16 px glyphs.
+constexpr int MdiTitleHeight = 32;
+constexpr int MdiTitleButtonExtent = 32;
+constexpr int MdiTitleIconExtent = 16;
 constexpr int VeiledCardAlpha = 178;
 inline QColor veiledCard(const QColor &layer, bool onBackdrop)
 {
@@ -245,6 +251,11 @@ struct Tokens
     QColor dialogCommandFill;
     QColor dialogScrim;
     QColor danger;
+    // Windows caption-button reds for the MDI header close button (issue
+    // #275): derived from the pinned danger token exactly as the Destructive
+    // button role derives its hover/pressed states.
+    QColor captionCloseHover;
+    QColor captionClosePressed;
 };
 
 inline QColor mix(const QColor &a, const QColor &b, qreal amount)
@@ -422,6 +433,8 @@ inline Tokens buildTokens(const QPalette &palette)
     t.dialogCommandFill = dialogCommandFillColor(t.dark);
     t.dialogScrim = dialogScrimColor();
     t.danger = QColor(196, 43, 28);
+    t.captionCloseHover = t.danger.lighter(112);
+    t.captionClosePressed = t.danger.darker(112);
     return t;
 }
 

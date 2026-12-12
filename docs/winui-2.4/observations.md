@@ -22,6 +22,7 @@ Reference environment captured from the installed Microsoft Store package on
 | Slider | 4 px track / ~10 px inner thumb | 14 px inner thumb, 250 ms | ~8.5 px inner thumb, 250 ms | no focus visual | root focus stroke | n/a |
 | ScrollBar | 8 px trailing thumb | 12 px thumb + track/buttons, 167 ms | 87.5% arrow scale | n/a | n/a | 400 ms expand / delayed contract |
 | TabView item | transparent + separator | layer-alt secondary | layer-alt default | no focus visual | reveal focus | discrete selection; 200 ms reorder recovery |
+| MDI title bar (consistency extension) | card band, primary text, 16 px glyphs | subtle secondary (close: caption red) | subtle tertiary (close: darker red) | no focus visual | no focus visual (title drags) | discrete setters; inactive uses tertiary foreground |
 | ListView item | transparent, 40 px min | subtle secondary | subtle tertiary | no focus visual | reveal focus | common state changes are discrete |
 | TreeView item | transparent, 28 px | subtle secondary | subtle tertiary | no focus visual | reveal focus | common state changes are discrete |
 | ContentDialog | solid base, 24 px inset | n/a | n/a | n/a | default button focus | opacity 83 ms + scale 250 ms |
@@ -143,6 +144,29 @@ changes the selected tab; a middle-button release over a closable tab requests i
 close; and TabView creates no tab context menu (applications supply one). Qt's
 `QTabBar` does the opposite on the wheel (it switches tabs), so the style pins
 `SH_TabBar_AllowWheelScrolling` to 0 and drives the strip's own scroll buttons.
+
+WinUI has no MDI host, so the `QMdiSubWindow` header is a consistency extension
+built from the pinned `TitleBar_themeresources.xaml` / `TitleBar.xaml` metrics
+of the same snapshot (`9f89c2da`): standard height 32 px (`TitleBarCompactHeight`;
+the pinned `DensityStyles/Compact.xaml` carries no TitleBar override, so 32 px
+holds in both densities), icon max 16×16 (`TitleBarIconMaxWidth/Height`), left
+padding 2, icon-to-title margin 16 (`TitleBarIconMargin`), title margin 8,
+deactivated opacity 0.5 with `TitleBarDeactivatedForegroundBrush` =
+`TextFillColorTertiaryBrush` (active foreground is `TextFillColorPrimaryBrush`).
+Header buttons in the template are full-height backplates with a 2 px margin
+and `ControlCornerRadius` 4, glyph 16 px, backgrounds transparent at rest,
+`SubtleFillColorSecondaryBrush` on pointer-over and `SubtleFillColorTertiaryBrush`
+on pressed (discrete setters, no timed transition). The MDI internal buttons
+(minimize/maximize-or-restore/shade/context-help) reuse that pattern at a 32 px
+square slot; the close button instead follows the Windows caption treatment
+the user selected for issue #275: solid red hover, darker red pressed, white
+ChromeClose glyph, derived from the style's pinned danger token family
+(`#C42B1C`, hover lightened / pressed darkened exactly as the Destructive
+button role derives its states). Caption glyphs follow the platform title-bar
+design guidance: ChromeMinimize U+E921, ChromeMaximize U+E922, ChromeRestore
+U+E923, ChromeClose U+E8BB — already the style's `SP_TitleBar*` mappings.
+System caption buttons themselves remain DWM-drawn and are not part of this
+mapping; tabified subwindows keep the TabView row above.
 
 ListView uses a 40 px minimum item height, `16,0,12,0` content padding, a
 4 px item radius and a 3×16 px accent selection indicator with 1.5 px radius.

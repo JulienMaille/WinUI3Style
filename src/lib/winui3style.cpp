@@ -929,6 +929,8 @@ void invalidateDensityTree(QWidget *root)
 //     winuiSettingsCard widgets and QLCDNumber's Fluent outline;
 //   * CE_CheckBoxLabel / CE_RadioButtonLabel — never painted, they only
 //     receive the shared button-family backdrop pre-erase;
+//   * PE_FrameWindow — owned only for QMdiSubWindow (card frame, issue #275);
+//     other widgets keep the base frame;
 //   * the CE_* buttons dispatched through the renderer seams — a seam returns
 //     false when it does not handle the element, which is a fallthrough, not a
 //     missed case.

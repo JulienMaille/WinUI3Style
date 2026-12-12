@@ -2,6 +2,7 @@
 #include "winui3complex_p.h"
 
 #include "winui3complex_editors_p.h"
+#include "winui3complex_mdi_p.h"
 #include "winui3complex_rangecontrols_p.h"
 #include "winui3complex_toolgroup_p.h"
 #include "winui3helpers_p.h"
@@ -21,6 +22,8 @@ bool coveredComplex(QStyle::ComplexControl control)
     case QStyle::CC_Slider:
     case QStyle::CC_ScrollBar:
     case QStyle::CC_Dial:
+    case QStyle::CC_TitleBar:
+    case QStyle::CC_MdiControls:
         return true;
     default:
         return false;
@@ -41,6 +44,9 @@ bool drawComplexControl(const Style *style, QStyle::ComplexControl control,
     if (control == QStyle::CC_Slider || control == QStyle::CC_ScrollBar
         || control == QStyle::CC_Dial)
         return drawRangeComplexControl(style, control, option, painter, widget, t);
+
+    if (control == QStyle::CC_TitleBar || control == QStyle::CC_MdiControls)
+        return drawMdiComplexControl(style, control, option, painter, widget, t);
 
     return false;
 }
