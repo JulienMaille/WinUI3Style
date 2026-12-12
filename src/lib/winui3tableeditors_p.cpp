@@ -95,8 +95,10 @@ void TableEditorTracker::trackOnce(QTableView *table, QWidget *editor, bool allo
 {
     if (!table || !editor || !table->viewport() || editor->parentWidget() != table->viewport())
         return;
-    editor->setProperty(tableEditorProperty, true);
+    // Mark after ensureTable: its model-change branch clears the property
+    // on every tracked editor, including this one if it was tracked before.
     ensureTable(table);
+    editor->setProperty(tableEditorProperty, true);
     const QPersistentModelIndex index = editorIndex(table, editor);
     if (!index.isValid() && allowRetry) {
         const QPointer<QTableView> guardedTable(table);
