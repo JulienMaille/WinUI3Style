@@ -1290,8 +1290,12 @@ public:
                 progressBar,
                 QObject::connect(progressBar, &QProgressBar::valueChanged, q,
                                  [this](int) { refreshProgressTimer(); }));
-        QObject::connect(progressBar, &QObject::destroyed, q,
-                         [this, progressBar] { unregisterProgressBar(progressBar); });
+        if (const auto previous = progressBarDestroyConnections.take(progressBar))
+            QObject::disconnect(previous);
+        progressBarDestroyConnections.insert(
+                progressBar,
+                QObject::connect(progressBar, &QObject::destroyed, q,
+                                 [this, progressBar] { unregisterProgressBar(progressBar); }));
         refreshProgressTimer();
     }
 
@@ -1300,6 +1304,8 @@ public:
         if (!progressBar)
             return;
         if (const auto connection = progressBarStateConnections.take(progressBar))
+            QObject::disconnect(connection);
+        if (const auto connection = progressBarDestroyConnections.take(progressBar))
             QObject::disconnect(connection);
         for (auto it = progressBars.begin(); it != progressBars.end();) {
             if (it->isNull() || it->data() == progressBar)
@@ -1661,6 +1667,7 @@ public:
     // registerProgressBar).
     QVector<QPointer<QObject>> progressBars;
     QHash<QProgressBar *, QMetaObject::Connection> progressBarStateConnections;
+    QHash<QProgressBar *, QMetaObject::Connection> progressBarDestroyConnections;
     QHash<QScrollBar *, QPointer<QTimer>> scrollBarTimers;
     QHash<QSlider *, QPointer<QTimer>> sliderToolTipTimers;
     // Tracked destroyed connections for the parent-owned timers above, so
@@ -1668,7 +1675,14 @@ public:
     QHash<QScrollBar *, QMetaObject::Connection> scrollBarDestroyConnections;
     QHash<QSlider *, QMetaObject::Connection> sliderToolTipDestroyConnections;
     QHash<QWidget *, QMetaObject::Connection> toggleConnections;
-    QHash<QRadioButton *, QMetaObject::Connection> radioConnections;
+    QHash<QWidget *, QMetaObject::Connection> radioConnections;
+    // Tracked destroyed() connections for the toggle/radio maps: Qt never
+    // calls unpolish() from ~QWidget, so without a destroyed() hook every
+    // destroyed widget strands a map entry for the style's lifetime. Stored
+    // so repolish disconnects instead of accumulating (same pattern as the
+    // scroll-bar/slider timer connections above).
+    QHash<QWidget *, QMetaObject::Connection> toggleDestroyConnections;
+    QHash<QWidget *, QMetaObject::Connection> radioDestroyConnections;
     QHash<QWidget *, QMetaObject::Connection> tableConnections;
     TableEditorTracker tableEditorTracker;
     QHash<QCheckBox *, ToggleDragState> toggleDragStates;
@@ -2770,17 +2784,32 @@ void Style::polishCheckableWidget(QWidget *widget)
                                 d->animate(checkBox, togglePositionProperty, on ? 1.0 : 0.0,
                                            Private::FasterDuration);
                         }));
+        if (const auto previous = d->toggleDestroyConnections.take(widget))
+            disconnect(previous);
+        d->toggleDestroyConnections.insert(
+                widget, connect(checkBox, &QObject::destroyed, this, [this, checkBox, widget] {
+                    d->toggleConnections.remove(widget);
+                    d->toggleDestroyConnections.remove(widget);
+                    d->toggleDragStates.remove(checkBox);
+                }));
     } else if (auto *radio = qobject_cast<QRadioButton *>(widget)) {
-        if (const auto previous = d->radioConnections.take(radio))
+        if (const auto previous = d->radioConnections.take(widget))
             disconnect(previous);
         framePropertyRegistry().set(widget, checkProperty, radio->isChecked() ? 1.0 : 0.0);
         d->radioConnections.insert(
-                radio, connect(radio, &QAbstractButton::toggled, this, [this, radio](bool checked) {
+                widget, connect(radio, &QAbstractButton::toggled, this, [this, radio](bool checked) {
                     // RadioButton checked-state switch is discrete: only the dot
                     // hover/press sizes animate (Normal 250ms via pressProperty).
                     // Duration 0 lands instantly from current progress, so rapid
                     // reversals track state exactly like checkbox uncheck.
                     d->animate(radio, checkProperty, checked ? 1.0 : 0.0, 0);
+                }));
+        if (const auto previous = d->radioDestroyConnections.take(widget))
+            disconnect(previous);
+        d->radioDestroyConnections.insert(
+                widget, connect(radio, &QObject::destroyed, this, [this, widget] {
+                    d->radioConnections.remove(widget);
+                    d->radioDestroyConnections.remove(widget);
                 }));
     } else if (auto *groupBox = qobject_cast<QGroupBox *>(widget);
                groupBox && groupBox->isCheckable()) {
@@ -2792,6 +2821,13 @@ void Style::polishCheckableWidget(QWidget *widget)
                 connect(groupBox, &QGroupBox::toggled, this, [this, groupBox](bool checked) {
                     d->animate(groupBox, checkProperty, checked ? 1.0 : 0.0,
                                checked ? Private::CheckBoxDuration : 0);
+                }));
+        if (const auto previous = d->toggleDestroyConnections.take(widget))
+            disconnect(previous);
+        d->toggleDestroyConnections.insert(
+                widget, connect(groupBox, &QObject::destroyed, this, [this, widget] {
+                    d->toggleConnections.remove(widget);
+                    d->toggleDestroyConnections.remove(widget);
                 }));
     }
 }
@@ -3180,9 +3216,12 @@ void Style::unpolishCheckableWidget(QWidget *widget)
 {
     if (const auto connection = d->toggleConnections.take(widget))
         disconnect(connection);
-    if (auto *radio = qobject_cast<QRadioButton *>(widget))
-        if (const auto connection = d->radioConnections.take(radio))
-            disconnect(connection);
+    if (const auto connection = d->toggleDestroyConnections.take(widget))
+        disconnect(connection);
+    if (const auto connection = d->radioConnections.take(widget))
+        disconnect(connection);
+    if (const auto connection = d->radioDestroyConnections.take(widget))
+        disconnect(connection);
 }
 
 bool Style::eventFilter(QObject *watched, QEvent *event)
