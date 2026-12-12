@@ -478,7 +478,7 @@ std::optional<QRect> complexControlRect(QStyle::ComplexControl control,
         // (empty when absent) so the base layout never leaks through.
         if (const auto *titleBar = qstyleoption_cast<const QStyleOptionTitleBar *>(option)) {
             const QRect &rect = titleBar->rect;
-            const int slot = MdiTitleButtonExtent;
+            const int buttonSize = qMax(1, rect.height() - 4);
             const bool minimized = titleBar->titleBarState & Qt::WindowMinimized;
             const bool maximized = titleBar->titleBarState & Qt::WindowMaximized;
             const Qt::WindowFlags flags = titleBar->titleBarFlags;
@@ -498,31 +498,44 @@ std::optional<QRect> complexControlRect(QStyle::ComplexControl control,
                   (flags & Qt::WindowShadeButtonHint) && minimized },
                 { QStyle::SC_TitleBarCloseButton, sysMenu },
             };
-            int presentCount = 0;
-            int presentIndex = -1;
-            for (const auto &[sc, present] : trailing) {
-                if (!present)
-                    continue;
-                if (sc == subControl)
-                    presentIndex = presentCount;
-                ++presentCount;
-            }
             const auto visual = [&](const QRect &logical) {
                 return QStyle::visualRect(titleBar->direction, rect, logical);
             };
             if (subControl == QStyle::SC_TitleBarSysMenu) {
-                return sysMenu ? visual(QRect(rect.left(), rect.top(), slot, rect.height()))
-                               : QRect();
+                return sysMenu
+                        ? visual(QRect(rect.left() + 2, rect.top() + 2, buttonSize, buttonSize))
+                        : QRect();
+            }
+            // Trailing stack (LTR): Close flush full-height at the right
+            // edge; the other buttons are buttonSize squares inset 2 px
+            // with 2 px gaps — the QCommonStyle spacing the Windows 11
+            // title bar keeps (issue #275 follow-up).
+            int stackRight = rect.right();
+            QRect found;
+            bool haveFound = false;
+            for (int i = int(std::size(trailing)) - 1; i >= 0; --i) {
+                if (!trailing[i].second)
+                    continue;
+                QRect slotRect;
+                if (trailing[i].first == QStyle::SC_TitleBarCloseButton) {
+                    slotRect = QRect(stackRight - MdiTitleButtonExtent + 1, rect.top(),
+                                     MdiTitleButtonExtent, rect.height());
+                } else {
+                    slotRect = QRect(stackRight - 2 - buttonSize + 1, rect.top() + 2, buttonSize,
+                                     buttonSize);
+                }
+                if (trailing[i].first == subControl) {
+                    found = slotRect;
+                    haveFound = true;
+                }
+                stackRight = slotRect.left() - 1;
             }
             if (subControl == QStyle::SC_TitleBarLabel) {
-                const int left = rect.left() + (sysMenu ? 40 : 16);
-                const int right = rect.right() - presentCount * slot;
-                return visual(QRect(left, rect.top(), qMax(0, right - left + 1), rect.height()));
+                const int left = rect.left() + (sysMenu ? 32 : 16);
+                return visual(
+                        QRect(left, rect.top(), qMax(0, stackRight - left + 1), rect.height()));
             }
-            if (presentIndex < 0)
-                return QRect();
-            const int x = rect.right() - (presentCount - presentIndex) * slot + 1;
-            return visual(QRect(x, rect.top(), slot, rect.height()));
+            return haveFound ? visual(found) : QRect();
         }
     }
     if (control == QStyle::CC_MdiControls) {

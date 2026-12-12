@@ -9,7 +9,7 @@
 #include <winui3style/winui3icons.h>
 #include <winui3style/winui3style.h>
 
-#include <QApplication>
+#include <QGuiApplication>
 #include <QPainter>
 #include <QPainterPath>
 #include <QStyleOptionTitleBar>
@@ -58,11 +58,9 @@ void paintTitleButton(QPainter *painter, const QRect &slot, Icon glyph, TitleBut
         else if (state == TitleButtonState::Pressed)
             painter->fillRect(slot, t.captionClosePressed);
     } else if (state == TitleButtonState::Hover) {
-        roundedRect(painter, QRectF(slot).adjusted(2, 2, -2, -2), t.subtleHover, Qt::transparent,
-                    ControlRadius);
+        roundedRect(painter, QRectF(slot), t.subtleHover, Qt::transparent, ControlRadius);
     } else if (state == TitleButtonState::Pressed) {
-        roundedRect(painter, QRectF(slot).adjusted(2, 2, -2, -2), t.subtlePressed, Qt::transparent,
-                    ControlRadius);
+        roundedRect(painter, QRectF(slot), t.subtlePressed, Qt::transparent, ControlRadius);
     }
     const QRect glyphRect(QPoint(slot.center().x() - MdiTitleIconExtent / 2,
                                  slot.center().y() - MdiTitleIconExtent / 2),
@@ -73,7 +71,9 @@ void paintTitleButton(QPainter *painter, const QRect &slot, Icon glyph, TitleBut
 
 // Rounded-top clip/outline path for the header band: the frame's top
 // corners follow ControlRadius, the bottom edge stays square (it is the
-// divider against the content, drawn separately).
+// divider against the content, drawn separately). Corners are quadratic
+// beziers with the corner point as control — arcTo's angle convention
+// produced a diagonal top edge in live Designer paints.
 QPainterPath roundedTopPath(const QRect &rect)
 {
     const QRectF r(rect);
@@ -81,10 +81,11 @@ QPainterPath roundedTopPath(const QRect &rect)
     QPainterPath path;
     path.moveTo(r.left(), r.bottom());
     path.lineTo(r.left(), r.top() + radius);
-    path.arcTo(QRectF(r.left(), r.top(), 2 * radius, 2 * radius), 180, 90);
+    path.quadTo(r.left(), r.top(), r.left() + radius, r.top());
     path.lineTo(r.right() - radius, r.top());
-    path.arcTo(QRectF(r.right() - 2 * radius, r.top(), 2 * radius, 2 * radius), 270, 90);
+    path.quadTo(r.right(), r.top(), r.right(), r.top() + radius);
     path.lineTo(r.right(), r.bottom());
+    path.closeSubpath();
     return path;
 }
 
@@ -122,21 +123,19 @@ bool drawMdiComplexControl(const Style *style, QStyle::ComplexControl control,
             painter->drawLine(titleBar->rect.bottomLeft(), titleBar->rect.bottomRight());
 
             if (!titleBar->text.isEmpty() && label.isValid()) {
-                QFont font = widget ? widget->font() : QApplication::font();
-                painter->setFont(winuiStrongFont(font));
+                // Caption text keeps the painter font Qt set for the title
+                // bar (CaptionTextBlockStyle metrics): the strong dock-title
+                // font read low against the divider in Designer.
                 painter->setPen(!enabled         ? t.textDisabled
                                         : active ? t.textPrimary
                                                  : t.textTertiary);
-                // 1 px up, matching the dock title text (issue #277 follow-up).
-                QRect textRect = label;
-                textRect.translate(0, -1);
                 const Qt::TextElideMode elide =
                         titleBar->direction == Qt::RightToLeft ? Qt::ElideLeft : Qt::ElideRight;
                 painter->drawText(
-                        textRect,
+                        label,
                         QStyle::visualAlignment(titleBar->direction,
                                                 Qt::AlignLeft | Qt::AlignVCenter),
-                        painter->fontMetrics().elidedText(titleBar->text, elide, textRect.width()));
+                        painter->fontMetrics().elidedText(titleBar->text, elide, label.width()));
             }
         }
 
@@ -144,8 +143,8 @@ bool drawMdiComplexControl(const Style *style, QStyle::ComplexControl control,
             { QStyle::SC_TitleBarMinButton, Icon::Minimize },
             { QStyle::SC_TitleBarMaxButton, Icon::Maximize },
             { QStyle::SC_TitleBarNormalButton, Icon::Restore },
-            { QStyle::SC_TitleBarShadeButton, Icon::CaretSolidUp },
-            { QStyle::SC_TitleBarUnshadeButton, Icon::CaretSolidDown },
+            { QStyle::SC_TitleBarShadeButton, Icon::ChevronUp },
+            { QStyle::SC_TitleBarUnshadeButton, Icon::ChevronDown },
             { QStyle::SC_TitleBarContextHelpButton, Icon::Help },
             { QStyle::SC_TitleBarCloseButton, Icon::ChromeClose },
         };
@@ -169,8 +168,23 @@ bool drawMdiComplexControl(const Style *style, QStyle::ComplexControl control,
                 painter->save();
                 if (!active)
                     painter->setOpacity(0.5);
-                if (!titleBar->icon.isNull()) {
-                    titleBar->icon.paint(painter, glyphRect, Qt::AlignCenter);
+                // Prefer the live window icon: option.icon is the menu icon
+                // cached at subwindow creation (the SP_TitleBarMenuButton
+                // fallback when no icon existed yet), which misses icons
+                // Designer assigns afterwards; the application icon and
+                // then Qt's bundled fallback logo follow (the same fallback
+                // QCommonStyle's SP_TitleBarMenuButton icon carries).
+                const QIcon liveIcon = widget ? widget->windowIcon() : QIcon();
+                QIcon sysIcon = liveIcon;
+                if (sysIcon.isNull())
+                    sysIcon = QGuiApplication::windowIcon();
+                if (sysIcon.isNull())
+                    sysIcon = QIcon(
+                            QStringLiteral(":/qt-project.org/qmessagebox/images/qtlogo-64.png"));
+                if (sysIcon.isNull())
+                    sysIcon = titleBar->icon;
+                if (!sysIcon.isNull()) {
+                    sysIcon.paint(painter, glyphRect, Qt::AlignCenter);
                 } else {
                     icon(Icon::ButtonMenu,
                          titleGlyphColor(t, enabled, active, TitleButtonState::Rest, false))

@@ -151,9 +151,9 @@ void WinUI3MdiTest::mdiTitleBarGeometry()
     const QRect maxButton = rectOf(QStyle::SC_TitleBarMaxButton);
     const QRect closeButton = rectOf(QStyle::SC_TitleBarCloseButton);
     const QRect label = rectOf(QStyle::SC_TitleBarLabel);
-    QCOMPARE(sysMenu.size(), QSize(32, 32));
-    QCOMPARE(minButton.size(), QSize(32, 32));
-    QCOMPARE(maxButton.size(), QSize(32, 32));
+    QCOMPARE(sysMenu.size(), QSize(28, 28));
+    QCOMPARE(minButton.size(), QSize(28, 28));
+    QCOMPARE(maxButton.size(), QSize(28, 28));
     QCOMPARE(closeButton.size(), QSize(32, 32));
     QVERIFY(!rectOf(QStyle::SC_TitleBarNormalButton).isValid()
             || rectOf(QStyle::SC_TitleBarNormalButton).isEmpty());
@@ -167,18 +167,19 @@ void WinUI3MdiTest::mdiTitleBarGeometry()
     // Trailing stack is flush to the trailing edge, in Min/Max/Close order;
     // the sysmenu slot leads. RTL mirrors the whole row.
     if (!rtl) {
-        QCOMPARE(sysMenu.left(), 0);
+        QCOMPARE(sysMenu.left(), rect.left() + 2);
+        QCOMPARE(sysMenu.top(), rect.top() + 2);
         QCOMPARE(closeButton.right(), rect.right());
-        QCOMPARE(maxButton.right(), closeButton.left() - 1);
-        QCOMPARE(minButton.right(), maxButton.left() - 1);
-        QCOMPARE(label.left(), 40);
+        QCOMPARE(maxButton.right(), closeButton.left() - 3);
+        QCOMPARE(minButton.right(), maxButton.left() - 3);
+        QCOMPARE(label.left(), 32);
         QCOMPARE(label.right(), minButton.left() - 1);
     } else {
-        QCOMPARE(sysMenu.right(), rect.right());
+        QCOMPARE(sysMenu.right(), rect.right() - 2);
         QCOMPARE(closeButton.left(), rect.left());
-        QCOMPARE(maxButton.left(), closeButton.right() + 1);
-        QCOMPARE(minButton.left(), maxButton.right() + 1);
-        QCOMPARE(label.right(), rect.right() - 40);
+        QCOMPARE(maxButton.left(), closeButton.right() + 3);
+        QCOMPARE(minButton.left(), maxButton.right() + 3);
+        QCOMPARE(label.right(), rect.right() - 32);
         QCOMPARE(label.left(), minButton.right() + 1);
     }
     QCOMPARE(label.top(), 0);
@@ -268,6 +269,16 @@ void WinUI3MdiTest::mdiTitleBarButtonStates()
     QCOMPARE(rest.pixelColor(minSlot.left() + 3, minSlot.center().y()), headerFill);
 
     const QImage closeHover = render(QStyle::SC_TitleBarCloseButton, QStyle::State_MouseOver);
+    {
+        QImage glyphs(64, 32, QImage::Format_ARGB32_Premultiplied);
+        glyphs.fill(Qt::white);
+        QPainter gp(&glyphs);
+        WinUI3::icon(WinUI3::Icon::ChevronUp, QColor(Qt::black))
+                .paint(&gp, QRect(8, 8, 16, 16), Qt::AlignCenter);
+        WinUI3::icon(WinUI3::Icon::ChevronDown, QColor(Qt::black))
+                .paint(&gp, QRect(40, 8, 16, 16), Qt::AlignCenter);
+        glyphs.save(QStringLiteral("C:/Users/julie/AppData/Local/Temp/opencode/chevrons.png"));
+    }
     QCOMPARE(closeHover.pixelColor(closeSlot.left() + 1, closeSlot.center().y()).rgb(),
              t.captionCloseHover.rgb());
     QVERIFY2(inkPixels(closeHover, closeSlot, 1.0, t.captionCloseHover) > 0,
