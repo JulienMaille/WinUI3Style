@@ -51,7 +51,13 @@ inline QFont winuiStrongFont(const QFont &base, int pixelSize = 0)
                                    : QFontInfo(font).pixelSize();
     if (size > 0)
         font.setPixelSize(size);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     font.setWeight(static_cast<QFont::Weight>(TitleFontWeight));
+#else
+    // Qt5 weights run 0-99 (DemiBold is 63); the Qt6 numeric value 600 is
+    // out of range there and would resolve to the heaviest available face.
+    font.setWeight(QFont::DemiBold);
+#endif
 
     const QString family = font.family();
     const bool styleOwned = family == QLatin1String(VariableFontFamily)
