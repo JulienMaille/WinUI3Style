@@ -41,6 +41,17 @@ QColor themedWindowColor()
     return result;
 }
 
+// Existing native handle only: a live QWindow object does not imply a
+// platform window exists (it may have been destroyed while the QWindow
+// lives), and winId() would manufacture one. Same predicate as
+// popupBackdropGrantAlive in the Private namespace below.
+HWND existingNativeHandle(QWidget *window)
+{
+    QWindow *nativeWindow = window ? window->windowHandle() : nullptr;
+    return nativeWindow && nativeWindow->handle() ? reinterpret_cast<HWND>(nativeWindow->winId())
+                                                  : nullptr;
+}
+
 void rememberBackdropState(QWidget *window)
 {
     Private::remember(window, originalPaletteProperty, QVariant::fromValue(window->palette()));
@@ -191,15 +202,24 @@ void applyPopupRoundedCorners(QWidget *window)
     // corner; the painted surface keeps deterministic PNGs.
     if (QGuiApplication::platformName() == QStringLiteral("offscreen"))
         return;
-    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    const HWND hwnd = existingNativeHandle(window);
+    if (!hwnd)
+        return;
     // DWMWA_WINDOW_CORNER_PREFERENCE rounds an opaque window's native border
     // on Windows 11 (build 22000+); unknown attributes fail harmlessly on
     // older builds, which then use the region fallback below.
     constexpr DWORD cornerPreferenceAttribute = 33;
     constexpr int cornerRound = 2; // DWMWCP_ROUND
+    // Read the preference back, like the tooltip path: Windows returns S_OK
+    // for attributes it then ignores, which would leave square native
+    // corners with no region fallback.
     if (SUCCEEDED(DwmSetWindowAttribute(hwnd, cornerPreferenceAttribute, &cornerRound,
-                                        sizeof(cornerRound))))
-        return;
+                                        sizeof(cornerRound)))) {
+        DWORD live = 0;
+        if (SUCCEEDED(DwmGetWindowAttribute(hwnd, cornerPreferenceAttribute, &live, sizeof(live)))
+            && live == static_cast<DWORD>(cornerRound))
+            return;
+    }
     applyWindowRoundedRegion(window, OverlayRadius);
 #else
     Q_UNUSED(window)
@@ -259,7 +279,9 @@ void applyTooltipRoundedCorners(QWidget *window)
         return;
     if (QGuiApplication::platformName() == QStringLiteral("offscreen"))
         return;
-    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    const HWND hwnd = existingNativeHandle(window);
+    if (!hwnd)
+        return;
     constexpr DWORD cornerPreferenceAttribute = 33;
     constexpr int cornerRoundSmall = 3; // DWMWCP_ROUNDSMALL, the ~4 px ToolTip radius
     constexpr int cornerRound = 2; // DWMWCP_ROUND
@@ -303,7 +325,9 @@ void applyWindowRoundedRegion(QWidget *window, int radius)
         return;
     if (QGuiApplication::platformName() == QStringLiteral("offscreen"))
         return;
-    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    const HWND hwnd = existingNativeHandle(window);
+    if (!hwnd)
+        return;
     const QRect rect = window->rect();
     const HRGN region =
             CreateRoundRectRgn(0, 0, rect.width() + 1, rect.height() + 1, radius * 2, radius * 2);
@@ -318,11 +342,11 @@ void applyWindowRoundedRegion(QWidget *window, int radius)
 void applyDialogCaptionTheme(QWidget *window)
 {
 #ifdef Q_OS_WIN
-    if (!window || !window->isWindow() || !window->windowHandle())
+    const HWND hwnd = existingNativeHandle(window);
+    if (!window || !window->isWindow() || !hwnd)
         return;
     if (QGuiApplication::platformName() == QStringLiteral("offscreen"))
         return;
-    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
     constexpr DWORD immersiveDarkModeAttribute = 20;
     constexpr DWORD captionColorAttribute = 35;
     constexpr DWORD textColorAttribute = 36;
@@ -363,7 +387,7 @@ bool applyBackdrop(QWidget *window, Backdrop backdrop)
         // A popup may have been polished (and its alpha surface prepared) but
         // never shown. Do not manufacture an HWND during unpolish/destruction
         // merely to clear DWM attributes that were never applied.
-        if (!window->windowHandle()) {
+        if (!existingNativeHandle(window)) {
             restoreBackdropState(window);
             return true;
         }
