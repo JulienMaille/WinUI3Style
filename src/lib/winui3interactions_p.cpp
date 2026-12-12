@@ -386,6 +386,8 @@ void StyleInteractionController::stopSettingsCardAnimation(QWidget *card)
         animation->stop();
         animation->deleteLater();
     }
+    if (const auto connection = m_settingsCardDestroyConnections.take(card))
+        QObject::disconnect(connection);
 }
 
 void StyleInteractionController::cancelComboPress(QComboBox *combo, bool releaseMouse)
@@ -527,12 +529,26 @@ void StyleInteractionController::setSettingsCardExpanded(QWidget *card, bool exp
         animation->deleteLater();
         if (alive.expired())
             return;
+        if (const auto connection = m_settingsCardDestroyConnections.take(card))
+            QObject::disconnect(connection);
         m_settingsCardExpansions.remove(card);
         if (!card->property(Style::SettingsCardExpandedProperty).toBool())
             return;
         if (QWidget *host = settingsCardExpansionHost(card))
             host->setMaximumHeight(QWIDGETSIZE_MAX);
     });
+    // The animation is parented to the card, so a mid-animation destruction
+    // never emits finished() (the removal above); erase the entry from
+    // destroyed() instead of stranding the key in the controller.
+    if (const auto previous = m_settingsCardDestroyConnections.take(card))
+        QObject::disconnect(previous);
+    m_settingsCardDestroyConnections.insert(
+            card, QObject::connect(card, &QObject::destroyed, card, [this, alive, card](QObject *) {
+                if (!alive.expired()) {
+                    m_settingsCardDestroyConnections.remove(card);
+                    m_settingsCardExpansions.remove(card);
+                }
+            }));
     m_settingsCardExpansions.insert(card, animation);
     animation->start();
 }
@@ -1056,6 +1072,13 @@ bool StyleInteractionController::handleEnabledChange(QWidget *widget)
                                     checkBox->checkState() == Qt::Unchecked ? 0.0 : 1.0);
         framePropertyRegistry().set(checkBox, togglePositionProperty,
                                     checkBox->isChecked() ? 1.0 : 0.0);
+        if (!enabled && toggleSwitch(checkBox)) {
+            // The release path that takes the drag state is gated on the
+            // widget being enabled, so a disable mid-press/mid-drag must
+            // clear it here or the switch repaints as dragging on re-enable.
+            m_callbacks.toggleDragStates->take(checkBox);
+            framePropertyRegistry().set(checkBox, toggleDraggingProperty, false);
+        }
     } else if (auto *radio = qobject_cast<QRadioButton *>(widget)) {
         framePropertyRegistry().set(radio, checkProperty, radio->isChecked() ? 1.0 : 0.0);
     }
