@@ -62,9 +62,14 @@ void paintTitleButton(QPainter *painter, const QRect &slot, Icon glyph, TitleBut
     } else if (state == TitleButtonState::Pressed) {
         roundedRect(painter, QRectF(slot), t.subtlePressed, Qt::transparent, ControlRadius);
     }
-    const QRect glyphRect(QPoint(slot.center().x() - MdiTitleIconExtent / 2,
-                                 slot.center().y() - MdiTitleIconExtent / 2),
-                          QSize(MdiTitleIconExtent, MdiTitleIconExtent));
+    // ChromeClose fills its em box (~15 px ink at 16 px); the caption cross
+    // reads at ~11 px in the reference title bars, so it paints at 12 px
+    // while the other Chrome glyphs keep the 16 px box (their ink is
+    // naturally ~10 px).
+    const int glyphExtent = close ? 12 : MdiTitleIconExtent;
+    const QRect glyphRect(
+            QPoint(slot.center().x() - glyphExtent / 2, slot.center().y() - glyphExtent / 2),
+            QSize(glyphExtent, glyphExtent));
     icon(glyph, titleGlyphColor(t, enabled, active, state, close))
             .paint(painter, glyphRect, Qt::AlignCenter, enabled ? QIcon::Normal : QIcon::Disabled);
 }
