@@ -101,6 +101,8 @@ private slots:
     void navigationTransition();
     void navigationDirectStackNavigationSyncsRow();
     void navigationSingleTransitionDispatch();
+    void navigationDeleteDuringCurrentIndexChanged();
+    void navigationDeferredDeleteDuringListCurrentItemChanged();
     void navigationNewPageRespectsFilter();
     void navigationSelectedStateFill_data();
     void navigationSelectedStateFill();
@@ -233,6 +235,52 @@ void WinUI3NavigationTest::navigationSingleTransitionDispatch()
     QVERIFY(redirected);
     QCOMPARE(completions, QList<int>({ 1, 0 }));
     QCOMPARE(view.currentIndex(), 0);
+}
+
+void WinUI3NavigationTest::navigationDeleteDuringCurrentIndexChanged()
+{
+    // A currentIndexChanged receiver may delete the whole NavigationView
+    // (and with it the owned AnimatedStack) synchronously. The stack must
+    // not touch its members after the base-class index change returns.
+    auto *view = new WinUI3::NavigationView;
+    view->addPage(new QWidget, {}, QStringLiteral("A"));
+    view->addPage(new QWidget, {}, QStringLiteral("B"));
+    view->stack()->setDuration(0);
+    bool deleted = false;
+    connect(view, &WinUI3::NavigationView::currentIndexChanged, [&] {
+        deleted = true;
+        delete view;
+    });
+    view->setCurrentIndex(1);
+    QVERIFY(deleted);
+}
+
+void WinUI3NavigationTest::navigationDeferredDeleteDuringListCurrentItemChanged()
+{
+    // Same emission path as the synchronous case, entered through the
+    // exposed navigation list: the external receiver runs inside
+    // QListWidget::setCurrentItem, before NavigationView::setCurrentIndex
+    // writes its state back. Deleting the view synchronously there destroys
+    // the sender (the list) mid-emission and crashes inside Qt's own
+    // emission machinery below setCurrentIndex; deferred deletion is the
+    // supported form, and setCurrentIndex must complete cleanly with it
+    // pending (state restored, stack switched) before the event loop runs.
+    auto *view = new WinUI3::NavigationView;
+    view->addPage(new QWidget, {}, QStringLiteral("A"));
+    view->addPage(new QWidget, {}, QStringLiteral("B"));
+    view->stack()->setDuration(0);
+    const QPointer<WinUI3::NavigationView> guarded = view;
+    bool notified = false;
+    connect(view->navigationList(), &QListWidget::currentItemChanged, [&] {
+        notified = true;
+        view->deleteLater();
+    });
+    view->setCurrentIndex(1);
+    QVERIFY(notified);
+    QVERIFY(guarded);
+    QCOMPARE(view->currentIndex(), 1);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(!guarded);
 }
 
 void WinUI3NavigationTest::navigationNewPageRespectsFilter()
