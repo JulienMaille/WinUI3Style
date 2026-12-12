@@ -39,6 +39,7 @@
 #include <QSlider>
 #include <QToolBar>
 #include <QToolTip>
+#include <QTreeWidget>
 #include <QTimer>
 #include <QTest>
 
@@ -313,6 +314,24 @@ void WinUI3SurfacesTest::styledBackgroundWidgetFillsBackgroundRoleColor()
     }
     QCOMPARE(frame.pixelColor(60, 40), palette.color(QPalette::Base));
     QCOMPARE(frame.pixelColor(4, 4), palette.color(QPalette::Base));
+
+    // Translucent background role (dark Base alpha 76): repainting over the
+    // same backing store must not accumulate (Designer tree ghosting). The
+    // fill replaces with the single composite over Window, every frame.
+    QPalette translucent = widget.palette();
+    translucent.setColor(QPalette::Base, QColor(58, 58, 58, 76));
+    translucent.setColor(QPalette::Window, QColor(32, 32, 32));
+    widget.setPalette(translucent);
+    QImage twice(widget.size(), QImage::Format_ARGB32_Premultiplied);
+    twice.fill(sentinel);
+    for (int frameIndex = 0; frameIndex < 2; ++frameIndex) {
+        QPainter painter(&twice);
+        style->drawPrimitive(QStyle::PE_Widget, &option, &painter, &widget);
+    }
+    const QColor expectedComposite =
+            WinUI3::Private::mix(QColor(32, 32, 32), QColor(58, 58, 58, 76), 76.0 / 255.0);
+    QCOMPARE(twice.pixelColor(60, 40),
+             QColor(expectedComposite.red(), expectedComposite.green(), expectedComposite.blue()));
 }
 
 void WinUI3SurfacesTest::backdropSliderRepaintDoesNotAccumulate()

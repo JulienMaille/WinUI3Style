@@ -428,9 +428,22 @@ bool drawWidgetBackdropPrimitive(const Style *style, const QStyleOption *option,
     // PE_Widget's background contract: autofilled widgets keep Qt's own
     // erase path, but a WA_StyledBackground widget without autofill relies
     // on the style alone (Designer gradient-editor defect: its preset list
-    // showed backing-store garbage). Fill the widget's background role.
-    if (widget && widget->testAttribute(Qt::WA_StyledBackground) && !widget->autoFillBackground())
-        painter->fillRect(option->rect, widget->palette().color(widget->backgroundRole()));
+    // showed backing-store garbage). Fill the widget's background role with
+    // Source replacement: a translucent SourceOver fill would accumulate
+    // over stale backing-store rows between frames (selection ghosting in
+    // Designer trees). Composite over the Window role first so the result
+    // is the single-layer color Qt's autofill would produce.
+    if (widget && widget->testAttribute(Qt::WA_StyledBackground) && !widget->autoFillBackground()) {
+        const QColor bg = widget->palette().color(widget->backgroundRole());
+        QColor under = widget->palette().color(QPalette::Window);
+        under.setAlpha(255);
+        QColor composed = mix(under, bg, bg.alphaF());
+        composed.setAlpha(255);
+        painter->save();
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+        painter->fillRect(option->rect, composed);
+        painter->restore();
+    }
     return true;
 }
 
