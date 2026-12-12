@@ -77,6 +77,30 @@ Variants are configured on stock widgets via dynamic properties (in C++ or Qt De
 
 Global density defaults to Standard for `winui3` and Compact for `winui3compact`, and can be switched at runtime via `style()->setProperty("densityMode", 1)`.
 
+### System backdrop (Mica / Acrylic)
+
+Ask for a backdrop on a **top-level window** with the `winuiBackdrop` dynamic property (the same property can be set in Designer's Property Editor, or in C++ via `WinUI3::applyBackdrop(window, WinUI3::Backdrop::Mica)`):
+
+```cpp
+window->setProperty("winuiBackdrop", QStringLiteral("mica"));
+// later: restores the opaque surface
+window->setProperty("winuiBackdrop", QStringLiteral("none"));
+```
+
+| Value | Material |
+|-------|----------|
+| `mica` | Mica (`DWMSBT_MAINWINDOW`) |
+| `mica-alt` | Mica Alt (`DWMSBT_TABBEDWINDOW`) |
+| `acrylic` | Desktop Acrylic (`DWMSBT_TRANSIENTWINDOW`) |
+| `none` | No backdrop; the window's original opaque surface is restored |
+
+Notes:
+
+- Windows 11 with DWM composition only. On other platforms the request is a safe no-op, and if DWM refuses the material the window keeps its opaque painted surface — never a transparent hole.
+- The property can be toggled at runtime; reapplying the same value is idempotent, and `none` restores the remembered opaque attributes.
+- What Mica looks like is up to Windows, not the style: DWM tints the material from a blurred sample of the **wallpaper**. A flat or dark wallpaper therefore reads as a barely visible tint (slightly bluish/grey), while a colourful wallpaper shows the soft gradients in the Gallery screenshots above. A faint, flat tint on a plain wallpaper is the correct result, not a missing effect — try a colourful wallpaper, or `acrylic`, if you want to confirm the material is live.
+- Content surfaces (cards, panes, editors) still paint their veiled fills over the material, as in WinUI; only the bare window chrome shows Mica directly, so most of a dense window will rightly look near-opaque.
+
 ## Build and test
 
 ### Windows (MSVC)

@@ -154,9 +154,9 @@ std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QStyleOpti
     case QStyle::PM_ButtonIconSize:
         // Qt sizes a dock title button's glyph from PM_SmallIconSize and paints
         // it into the slot SE_DockWidgetCloseButton reports, so the 16 px
-        // toolbar mark fills the 20 px slot edge to edge. Fluent's title row
-        // carries a 12 px glyph in that slot instead, matching the 12 px marks
-        // its other 20 px command surfaces use.
+        // toolbar mark fills the slot edge to edge. The title row carries a
+        // 10 px glyph in its 16 px slot instead (issue #277: a small reduction
+        // from #43's 12 px in 20 px, closer to windowsvista's dock buttons).
         if (metric == QStyle::PM_SmallIconSize && widget
             && (widget->inherits("QDockWidgetTitleButton")
                 || widget->property(dockTitleButtonProperty).toBool()))

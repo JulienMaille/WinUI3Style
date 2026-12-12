@@ -149,8 +149,8 @@ inline QMargins tooltipContentMargins()
 constexpr int DockTitleHeight = 32;
 constexpr int CompactDockTitleHeight = 24;
 constexpr int DockTitleInset = 8;
-constexpr int DockTitleButtonExtent = 20;
-constexpr int DockTitleIconExtent = 12;
+constexpr int DockTitleButtonExtent = 16;
+constexpr int DockTitleIconExtent = 10;
 constexpr int DockTitleButtonGap = 1;
 constexpr int VeiledCardAlpha = 178;
 inline QColor veiledCard(const QColor &layer, bool onBackdrop)
