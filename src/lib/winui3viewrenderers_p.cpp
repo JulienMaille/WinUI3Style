@@ -1626,6 +1626,8 @@ bool drawViewControl(const Style *style, QStyle::ControlElement element, const Q
             QFont font = widget ? widget->font() : QApplication::font();
             painter->setFont(winuiStrongFont(font));
             painter->setPen(dock->state & QStyle::State_Enabled ? t.textPrimary : t.textDisabled);
+            // 1 px up: font-line centering reads low in the title bar.
+            titleRect.translate(0, -1);
             painter->drawText(
                     titleRect,
                     QStyle::visualAlignment(dock->direction, Qt::AlignLeft | Qt::AlignVCenter),
