@@ -125,6 +125,8 @@ SettingsCard::~SettingsCard()
 {
     if (m_expandableDestroyedConnection)
         disconnect(m_expandableDestroyedConnection);
+    if (m_trailingDestroyedConnection)
+        disconnect(m_trailingDestroyedConnection);
     if (m_expandableWidget)
         m_expandableWidget->removeEventFilter(this);
 }
@@ -338,6 +340,8 @@ void SettingsCard::setTrailingWidget(QWidget *widget)
 {
     if (widget && widget == trailingWidget())
         return;
+    if (m_trailingDestroyedConnection)
+        disconnect(m_trailingDestroyedConnection);
     if (trailingWidget()) {
         m_headerLayout->removeWidget(m_trailingWidget);
         m_trailingWidget->setParent(nullptr);
@@ -346,6 +350,28 @@ void SettingsCard::setTrailingWidget(QWidget *widget)
     if (widget) {
         widget->setParent(this);
         m_headerLayout->addWidget(widget, 0, 3, 2, 1, Qt::AlignVCenter);
+        // The header height is fixed from the measured trailing widget; when
+        // it is deleted the layout drops it, but only this hook recomputes
+        // the height (mirrors the expandable-widget destroyed() path).
+        const QPointer<QWidget> guarded = widget;
+        m_trailingDestroyedConnection = connect(widget, &QObject::destroyed, this, [this, guarded] {
+            if (m_trailingWidget == guarded) {
+                m_trailingWidget = nullptr;
+                // The dying widget is still in the header layout
+                // during destroyed(), so refreshing synchronously
+                // would re-measure it. Defer until the layout has
+                // dropped the item (dropped entirely if this card
+                // is destroyed before the queued call runs).
+                QMetaObject::invokeMethod(
+                        this,
+                        [this] {
+                            m_headerWidth = -1;
+                            refreshHeaderGeometry();
+                            updateGeometry();
+                        },
+                        Qt::QueuedConnection);
+            }
+        });
     }
     m_headerWidth = -1;
     refreshHeaderGeometry();
