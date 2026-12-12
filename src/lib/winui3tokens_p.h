@@ -362,16 +362,24 @@ inline Tokens buildTokens(const QPalette &palette)
     t.focusOuter = t.dark ? Qt::white : Qt::black;
     t.focusInner = t.dark ? Qt::black : Qt::white;
     t.selectionAccent = palette.color(QPalette::Highlight);
+    // WinUI AccentFillColorDefault is the ramp tint of the selection accent
+    // (Light2 in Dark, Dark1 in Light). Our standard palette already stores
+    // that tint in the Accent role, so trust it there. But palettes that
+    // carry the raw accent in both roles (a proxy Highlight override copied
+    // into Accent, or a foreign palette such as Designer's form preview)
+    // would paint checked controls the ugly saturated raw accent: derive
+    // the ramp tint from Highlight in that case.
+    t.accentFill = t.selectionAccent;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
-    t.accentFill = palette.color(QPalette::Accent);
-    if (!t.accentFill.isValid())
-        t.accentFill = t.selectionAccent;
+    {
+        const QColor accentRole = palette.color(QPalette::Accent);
+        if (accentRole.isValid() && accentRole != t.selectionAccent)
+            t.accentFill = accentRole;
+        else
+            t.accentFill = mix(t.selectionAccent, t.dark ? QColor(Qt::white) : QColor(Qt::black),
+                               t.dark ? 0.32 : 0.18);
+    }
 #else
-    // QPalette::Accent was introduced in Qt 6.6. Keep the WinUI selection
-    // role distinct from the control-fill ramp for the supported Qt 6.5
-    // build instead of collapsing both roles onto Highlight. The selection
-    // role is the raw accent (QPalette::Highlight); map it onto WinUI's
-    // AccentFillColorDefault ramp: Dark1 in Light, Light2 in Dark.
     t.accentFill = mix(t.selectionAccent, t.dark ? QColor(Qt::white) : QColor(Qt::black),
                        t.dark ? 0.32 : 0.18);
 #endif

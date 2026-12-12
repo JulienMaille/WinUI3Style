@@ -37,8 +37,10 @@
 #include <QStyleOptionComboBox>
 #include <QStyleOptionSlider>
 #include <QSlider>
+#include <QSpinBox>
 #include <QToolBar>
 #include <QToolTip>
+#include <QTreeWidget>
 #include <QTimer>
 #include <QTest>
 
@@ -59,6 +61,9 @@ private slots:
     void contentLayerSurfacePredicate();
     void backdropButtonRepaintDoesNotAccumulate();
     void backdropSliderInsideOpaqueCardKeepsCardFill();
+    void styledBackgroundWidgetFillsBackgroundRoleColor();
+    void delegateEditorContainerGetsStyledBackground();
+    void editorSurfaceErasesStaleRowPixels();
     void backdropSliderRepaintDoesNotAccumulate();
     void backdropComboRepaintDoesNotAccumulate();
     void islandScrollPostsFullViewportRepaint();
@@ -278,6 +283,178 @@ void WinUI3SurfacesTest::backdropSliderInsideOpaqueCardKeepsCardFill()
     }
     // Geometry assert: groove still paints (non-card pixels changed).
     QVERIFY(frame != QImage(frame.size(), QImage::Format_ARGB32_Premultiplied));
+}
+
+void WinUI3SurfacesTest::styledBackgroundWidgetFillsBackgroundRoleColor()
+{
+    // Designer gradient-editor defect: a WA_StyledBackground widget without
+    // autofill (the preset list viewport) showed repeating backing-store
+    // garbage because the PE_Widget fallback painted nothing. The style owns
+    // the background for such widgets and must fill the background role.
+    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
+    QVERIFY(style);
+    QWidget widget;
+    widget.setAttribute(Qt::WA_StyledBackground, true);
+    widget.setAutoFillBackground(false);
+    QPalette palette = widget.palette();
+    palette.setColor(QPalette::Base, QColor(17, 34, 51));
+    palette.setColor(QPalette::Window, QColor(243, 243, 243));
+    widget.setPalette(palette);
+    widget.setBackgroundRole(QPalette::Base);
+    QCOMPARE(widget.backgroundRole(), QPalette::Base);
+    widget.resize(120, 80);
+    // Draw the primitive directly (grab() autofills and would mask the gap):
+    // a StyledBackground widget without autofill relies on PE_Widget alone.
+    const QColor sentinel(255, 0, 255);
+    QImage frame(widget.size(), QImage::Format_ARGB32_Premultiplied);
+    frame.fill(sentinel);
+    QStyleOption option;
+    option.initFrom(&widget);
+    option.rect = widget.rect();
+    {
+        QPainter painter(&frame);
+        style->drawPrimitive(QStyle::PE_Widget, &option, &painter, &widget);
+    }
+    QCOMPARE(frame.pixelColor(60, 40), palette.color(QPalette::Base));
+    QCOMPARE(frame.pixelColor(4, 4), palette.color(QPalette::Base));
+
+    // Translucent background role (dark Base alpha 76): repainting over the
+    // same backing store must not accumulate (Designer tree ghosting). The
+    // fill replaces with the single composite over Window, every frame.
+    QPalette translucent = widget.palette();
+    translucent.setColor(QPalette::Base, QColor(58, 58, 58, 76));
+    translucent.setColor(QPalette::Window, QColor(32, 32, 32));
+    widget.setPalette(translucent);
+    QImage twice(widget.size(), QImage::Format_ARGB32_Premultiplied);
+    twice.fill(sentinel);
+    for (int frameIndex = 0; frameIndex < 2; ++frameIndex) {
+        QPainter painter(&twice);
+        style->drawPrimitive(QStyle::PE_Widget, &option, &painter, &widget);
+    }
+    const QColor expectedComposite =
+            WinUI3::Private::mix(QColor(32, 32, 32), QColor(58, 58, 58, 76), 76.0 / 255.0);
+    QCOMPARE(twice.pixelColor(60, 40),
+             QColor(expectedComposite.red(), expectedComposite.green(), expectedComposite.blue()));
+}
+
+void WinUI3SurfacesTest::delegateEditorContainerGetsStyledBackground()
+{
+    // A transparent delegate-editor container (Designer QSize editor) must
+    // route its background through PE_Widget so cell text cannot ghost
+    // through its gaps: polish marks direct viewport children accordingly.
+    QTreeWidget tree;
+    auto *container = new QWidget(tree.viewport());
+    container->resize(160, 28);
+    tree.resize(360, 200);
+    tree.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&tree));
+    QVERIFY(container->testAttribute(Qt::WA_StyledBackground));
+    QCOMPARE(container->backgroundRole(), QPalette::Base);
+}
+
+void WinUI3SurfacesTest::editorSurfaceErasesStaleRowPixels()
+{
+    // Designer property-editor ghosting: inline editors in the value column
+    // paint a translucent fill over the backing store. Without an erase,
+    // the previous cell's glyphs ghost through the fill and accumulate
+    // between frames. Simulate backing-store reuse: prefill with stale
+    // pixels, paint twice, and require the single-composite editor surface.
+    const auto distance = [](const QColor &a, const QColor &b) {
+        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
+    };
+    const QColor stale(255, 0, 255);
+    const auto expectedOver = [](const QColor &under, const QColor &over) {
+        QColor result = WinUI3::Private::mix(under, over, over.alphaF());
+        result.setAlpha(255);
+        return result;
+    };
+
+    {
+        QTreeWidget tree;
+        QLineEdit edit(tree.viewport());
+        edit.resize(180, 32);
+        const auto t = WinUI3::Private::tokens(edit.palette());
+        QColor window = edit.palette().color(QPalette::Window);
+        window.setAlpha(255);
+        const QColor base = edit.palette().color(QPalette::Base);
+        QColor under = WinUI3::Private::mix(window, base, base.alphaF());
+        under.setAlpha(255);
+        const QColor expected = expectedOver(under, t.control);
+        QImage frame(edit.size(), QImage::Format_ARGB32_Premultiplied);
+        frame.fill(stale);
+        QStyleOptionFrame option;
+        option.initFrom(&edit);
+        option.rect = edit.rect();
+        option.state |= QStyle::State_Enabled;
+        option.state &= ~QStyle::State_HasFocus;
+        for (int pass = 0; pass < 2; ++pass) {
+            QPainter painter(&frame);
+            edit.style()->drawPrimitive(QStyle::PE_PanelLineEdit, &option, &painter, &edit);
+        }
+        const QPoint sample = QPoint(edit.width() / 2, edit.height() / 2);
+        QVERIFY2(distance(frame.pixelColor(sample), expected) <= 12,
+                 qPrintable(QStringLiteral("line edit fill %1 vs composite %2")
+                                    .arg(frame.pixelColor(sample).name(), expected.name())));
+        QVERIFY2(frame.pixelColor(20, 8) != stale, "stale pixels survived the line edit paint");
+    }
+
+    {
+        QTreeWidget tree;
+        QSpinBox spin(tree.viewport());
+        spin.setValue(42);
+        spin.resize(180, 32);
+        const auto t = WinUI3::Private::tokens(spin.palette());
+        QColor window = spin.palette().color(QPalette::Window);
+        window.setAlpha(255);
+        const QColor base = spin.palette().color(QPalette::Base);
+        QColor under = WinUI3::Private::mix(window, base, base.alphaF());
+        under.setAlpha(255);
+        const QColor expected = expectedOver(under, t.control);
+        QImage frame(spin.size(), QImage::Format_ARGB32_Premultiplied);
+        frame.fill(stale);
+        QStyleOptionSpinBox option;
+        option.initFrom(&spin);
+        option.rect = spin.rect();
+        option.state |= QStyle::State_Enabled;
+        option.state &= ~QStyle::State_HasFocus;
+        for (int pass = 0; pass < 2; ++pass) {
+            QPainter painter(&frame);
+            spin.style()->drawComplexControl(QStyle::CC_SpinBox, &option, &painter, &spin);
+        }
+        const QPoint sample(120, spin.height() / 2);
+        QVERIFY2(distance(frame.pixelColor(sample), expected) <= 12,
+                 qPrintable(QStringLiteral("spin box fill %1 vs composite %2")
+                                    .arg(frame.pixelColor(sample).name(), expected.name())));
+    }
+
+    {
+        QTreeWidget tree;
+        QComboBox combo(tree.viewport());
+        combo.addItem(QStringLiteral("Automatic"));
+        combo.resize(180, 32);
+        const auto t = WinUI3::Private::tokens(combo.palette());
+        QColor window = combo.palette().color(QPalette::Window);
+        window.setAlpha(255);
+        const QColor base = combo.palette().color(QPalette::Base);
+        QColor under = WinUI3::Private::mix(window, base, base.alphaF());
+        under.setAlpha(255);
+        const QColor expected = expectedOver(under, t.control);
+        QImage frame(combo.size(), QImage::Format_ARGB32_Premultiplied);
+        frame.fill(stale);
+        QStyleOptionComboBox option;
+        option.initFrom(&combo);
+        option.rect = combo.rect();
+        option.state |= QStyle::State_Enabled;
+        option.state &= ~QStyle::State_HasFocus;
+        for (int pass = 0; pass < 2; ++pass) {
+            QPainter painter(&frame);
+            combo.style()->drawComplexControl(QStyle::CC_ComboBox, &option, &painter, &combo);
+        }
+        const QPoint sample(40, combo.height() / 2);
+        QVERIFY2(distance(frame.pixelColor(sample), expected) <= 12,
+                 qPrintable(QStringLiteral("combo fill %1 vs composite %2")
+                                    .arg(frame.pixelColor(sample).name(), expected.name())));
+    }
 }
 
 void WinUI3SurfacesTest::backdropSliderRepaintDoesNotAccumulate()

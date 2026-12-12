@@ -111,6 +111,27 @@ void setEditableComboArrowHover(QComboBox *combo, const QPoint &position)
     combo->update();
 }
 
+// The toolbar grip paint is scoped to the handle rect (pointer over the
+// rect only), but crossing from a button child onto the handle strip
+// inside an already-entered toolbar schedules no repaint, so the grip
+// stayed at rest when approached from the buttons. Track handle-rect
+// crossings and repaint on change, mirroring the combo arrow above.
+void setToolBarHandleHover(QToolBar *bar, const QPoint &position)
+{
+    if (!bar || !bar->isMovable() || !bar->isEnabled())
+        return;
+    QStyleOptionToolBar option;
+    option.initFrom(bar);
+    option.features = QStyleOptionToolBar::Movable;
+    option.state.setFlag(QStyle::State_Horizontal, bar->orientation() == Qt::Horizontal);
+    const QRect handle = bar->style()->subElementRect(QStyle::SE_ToolBarHandle, &option, bar);
+    const bool inside = handle.contains(position);
+    if (framePropertyRegistry().value(bar, toolBarHandleHoverProperty).toBool() == inside)
+        return;
+    framePropertyRegistry().set(bar, toolBarHandleHoverProperty, inside);
+    bar->update();
+}
+
 bool comboPopupItemView(const QWidget *widget)
 {
     const QWidget *candidate = widget;
@@ -403,6 +424,8 @@ void StyleInteractionController::cancelComboPress(QComboBox *combo, bool release
 
 bool StyleInteractionController::handleEnter(QWidget *widget)
 {
+    if (auto *bar = qobject_cast<QToolBar *>(widget))
+        framePropertyRegistry().set(bar, toolBarHandleHoverProperty, false);
     if (!widget->isEnabled()) {
         m_callbacks.clearPointerInteraction(widget);
         widget->update();
@@ -434,6 +457,8 @@ bool StyleInteractionController::handleEnter(QWidget *widget)
 
 bool StyleInteractionController::handleLeave(QWidget *widget)
 {
+    if (auto *bar = qobject_cast<QToolBar *>(widget))
+        framePropertyRegistry().set(bar, toolBarHandleHoverProperty, false);
     if (auto *combo = qobject_cast<QComboBox *>(widget)) {
         if (combo->isEditable()) {
             framePropertyRegistry().set(combo, editableComboArrowHoverProperty, false);
@@ -679,6 +704,10 @@ bool StyleInteractionController::handleMouseMove(QWidget *widget, QEvent *event)
         const auto *mouse = static_cast<QMouseEvent *>(event);
         setEditableComboArrowHover(combo, mousePositionPoint(mouse));
     }
+    if (auto *bar = qobject_cast<QToolBar *>(widget)) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        setToolBarHandleHover(bar, mousePositionPoint(mouse));
+    }
     if (auto *slider = qobject_cast<QSlider *>(widget)) {
         const auto *mouse = static_cast<QMouseEvent *>(event);
         if ((mouse->buttons() & Qt::LeftButton) && slider->isEnabled())
@@ -720,6 +749,14 @@ bool StyleInteractionController::handleHoverMove(QWidget *widget, QEvent *event)
         setEditableComboArrowHover(combo, hover->position().toPoint());
 #else
         setEditableComboArrowHover(combo, hover->pos());
+#endif
+    }
+    if (auto *bar = qobject_cast<QToolBar *>(widget)) {
+        const auto *hover = static_cast<QHoverEvent *>(event);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        setToolBarHandleHover(bar, hover->position().toPoint());
+#else
+        setToolBarHandleHover(bar, hover->pos());
 #endif
     }
     return false;

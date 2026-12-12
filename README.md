@@ -77,6 +77,8 @@ Variants are configured on stock widgets via dynamic properties (in C++ or Qt De
 
 Global density defaults to Standard for `winui3` and Compact for `winui3compact`, and can be switched at runtime via `style()->setProperty("densityMode", 1)`.
 
+Minimal one-widget-per-file Designer examples live in [`examples/designer-ui/`](examples/designer-ui/README.md): copy the widget and its dynamic property into your form — no promoted custom widgets or stylesheets needed.
+
 ## Build and test
 
 ### Windows (MSVC)

@@ -488,10 +488,10 @@ static bool drawLineEditPanelPrimitive(const Style *, const QStyleOption *option
     // card veil, giving two different backdrops for one brush.
     const bool erased = eraseForBackdropWithCardRefill(painter, widget, option->rect,
                                                        cardRefillToneFor(widget, true));
-    if (!erased && widget && widget->parentWidget()
-        && widget->parentWidget()->property(Style::SurfaceProperty).isValid()) {
-        painter->fillRect(option->rect, widget->parentWidget()->palette().color(QPalette::Window));
-    }
+    if (!erased && insideItemViewViewport(widget))
+        // Delegate editor: Source-replace with the cell surface beneath so
+        // stale cell glyphs cannot ghost through the translucent fill.
+        eraseEditorRect(painter, widget, option->rect, option->palette);
     const bool focused = option->state & QStyle::State_HasFocus;
     const qreal lineEditHover =
             progress(widget, hoverProperty, option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
