@@ -567,14 +567,15 @@ bool drawChromePrimitive(const Style *, QStyle::PrimitiveElement element,
     if (element == QStyle::PE_IndicatorToolBarHandle) {
         // WinUI's CommandBar has no toolbar grip template, so this is a
         // consistency extension from pinned tokens: a slim rounded capsule
-        // matching the separator insets and the splitter-grip idiom,
-        // strengthened to the strong stroke at rest (the faint separator
-        // token reads as invisible here) and accent on hover, replacing
-        // the base style's bevel double-lines. The SE_ToolBarHandle rect
-        // remains the drag affordance with Qt's SizeAll cursor over it.
+        // matching the separator insets, resting at the dock-resize grip's
+        // hover color (splitterStrokeHover, the same token CE_Splitter
+        // reaches on hover) and strengthening to accent on hover,
+        // replacing the base style's bevel double-lines. The
+        // SE_ToolBarHandle rect remains the drag affordance with Qt's
+        // SizeAll cursor over it.
         const qreal hover = progress(widget, hoverProperty,
                                      option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
-        const QColor grip = mix(t.strokeStrong, t.accentFill, hover);
+        const QColor grip = mix(t.splitterStrokeHover, t.accentFill, hover);
         const bool horizontal = option->state & QStyle::State_Horizontal;
         QRectF gripRect;
         if (horizontal) {

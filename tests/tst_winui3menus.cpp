@@ -890,8 +890,8 @@ void WinUI3MenusTest::toolBarHandlePaintsModernGrip()
 {
     // The movable-toolbar grip was the base style's bevel double-lines.
     // WinUI has no toolbar grip template, so the style paints a slim
-    // rounded capsule (separator insets, strong stroke at rest, accent
-    // on hover) and keeps the handle rect as the drag affordance.
+    // rounded capsule (separator insets, dock-grip hover color at rest,
+    // accent on hover) and keeps the handle rect as the drag affordance.
     QMainWindow window;
     QToolBar &bar = *window.addToolBar(QStringLiteral("Bar"));
     bar.setMovable(true);
@@ -931,10 +931,10 @@ void WinUI3MenusTest::toolBarHandlePaintsModernGrip()
 
     setFrame(&bar, "_winui_hover_progress", 0.0);
     const QImage rest = window.grab().toImage();
-    QVERIFY2(distance(rest.pixelColor(center), composited(t.strokeStrong)) <= 12,
-             qPrintable(QStringLiteral("rest grip %1 vs strong composite %2")
+    QVERIFY2(distance(rest.pixelColor(center), composited(t.splitterStrokeHover)) <= 12,
+             qPrintable(QStringLiteral("rest grip %1 vs dock-hover composite %2")
                                 .arg(rest.pixelColor(center).name(),
-                                     composited(t.strokeStrong).name())));
+                                     composited(t.splitterStrokeHover).name())));
     // Capsule corners keep the toolbar surface (no bevel lines at the edges).
     QCOMPARE(rest.pixelColor(mapped.left() + 1, mapped.top() + 8), background);
 
