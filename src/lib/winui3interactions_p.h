@@ -139,6 +139,7 @@ private:
     StyleInteractionCallbacks m_callbacks;
     QSet<QComboBox *> m_comboPressStates;
     QHash<QWidget *, QPointer<QVariantAnimation>> m_settingsCardExpansions;
+    QHash<QWidget *, QMetaObject::Connection> m_settingsCardDestroyConnections;
     QSet<QWidget *> m_settingsCardStateWrites;
     // QPointer, not raw: a QToolBox can outlive the controller when the style
     // is torn down before the gallery's widgets, and the destroyed() signal

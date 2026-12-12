@@ -102,6 +102,7 @@ private slots:
     void togglePressedThumbPillShape_data();
     void togglePressedThumbPillShape();
     void toggleDragInteraction();
+    void toggleDragDisabledMidDragClearsDragging();
     void toggleDragPositionGeometry_data();
     void toggleDragPositionGeometry();
     void toggleRtlGeometryAndInteraction();
@@ -346,6 +347,31 @@ void WinUI3TogglesTest::toggleDragInteraction()
     QVERIFY(toggle.isChecked());
     QVERIFY(!frameBool(&toggle, "_winui_toggle_dragging"));
     QCOMPARE(clicked.count(), 1);
+}
+
+void WinUI3TogglesTest::toggleDragDisabledMidDragClearsDragging()
+{
+    QCheckBox toggle;
+    toggle.setProperty(WinUI3::Style::ToggleSwitchProperty, true);
+    toggle.resize(toggle.sizeHint());
+    toggle.show();
+
+    QTest::mousePress(&toggle, Qt::LeftButton, Qt::NoModifier, QPoint(10, 20));
+    QMouseEvent move(QEvent::MouseMove, QPointF(32, 20), QPointF(32, 20), Qt::NoButton,
+                     Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&toggle, &move);
+    QVERIFY(frameBool(&toggle, "_winui_toggle_dragging"));
+
+    // Disabling mid-drag ends the drag: the stranded dragging flag would
+    // otherwise repaint the pressed colours after re-enable.
+    toggle.setEnabled(false);
+    QVERIFY(!frameBool(&toggle, "_winui_toggle_dragging"));
+
+    toggle.setEnabled(true);
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(32, 20), QPointF(32, 20),
+                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&toggle, &release);
+    QVERIFY(!frameBool(&toggle, "_winui_toggle_dragging"));
 }
 
 void WinUI3TogglesTest::toggleDragPositionGeometry_data()
