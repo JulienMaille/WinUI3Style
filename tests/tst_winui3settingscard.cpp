@@ -161,6 +161,7 @@ private slots:
     void settingsCardDesignerPropertyBindings();
     void settingsCardTrailingWidgetsReceiveClicks();
     void settingsCardTrailingWidgetsHaveUniformHeight();
+    void settingsCardTrailingDestructionRefreshesHeaderHeight();
     void settingsCardChevronAndStableHeader();
     void settingsCardExpansionLoad();
     void settingsCardExpansionInScrollingPage();
@@ -344,6 +345,34 @@ void WinUI3SettingsCardTest::settingsCardTrailingWidgetsHaveUniformHeight()
     QCOMPARE(toggleCard->height(), comboCard->height());
     QCOMPARE(toggleCard->sizeHint().height(), comboCard->sizeHint().height());
     QCOMPARE(toggleCard->minimumSizeHint().height(), comboCard->minimumSizeHint().height());
+}
+
+void WinUI3SettingsCardTest::settingsCardTrailingDestructionRefreshesHeaderHeight()
+{
+    QWidget host;
+    auto *layout = new QVBoxLayout(&host);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+
+    auto *card = new WinUI3::SettingsCard;
+    card->setTitle(QStringLiteral("Notifications"));
+    card->setDescription(QStringLiteral("Show alerts and status messages"));
+    auto *trailing = new QWidget;
+    trailing->setFixedSize(40, 80);
+    card->setTrailingWidget(trailing);
+    layout->addWidget(card);
+
+    host.resize(560, host.sizeHint().height());
+    host.show();
+    QCoreApplication::processEvents();
+    const int tallHeight = card->height();
+    QVERIFY(tallHeight > 80);
+
+    delete trailing;
+    QCoreApplication::processEvents();
+
+    QTRY_VERIFY(card->height() < tallHeight);
+    QVERIFY(card->sizeHint().height() < tallHeight);
 }
 
 void WinUI3SettingsCardTest::settingsCardChevronAndStableHeader()
