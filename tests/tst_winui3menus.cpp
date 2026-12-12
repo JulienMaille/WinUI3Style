@@ -124,7 +124,7 @@ private slots:
     void groupBoxContract();
     void groupBoxTitleHonorsAlignment();
     void dockWidgetContract();
-    void toolBarHandlePaintsNoGlyph();
+    void toolBarHandlePaintsModernGrip();
     void statusBarAndSizeGripContract();
     void menuDoubleOpenKeepsVisualParity();
     void comboRowKeepsSingleFlyoutSurfaceLayer();
@@ -886,11 +886,12 @@ void WinUI3MenusTest::groupBoxTitleHonorsAlignment()
                                 .arg(leftInk)));
 }
 
-void WinUI3MenusTest::toolBarHandlePaintsNoGlyph()
+void WinUI3MenusTest::toolBarHandlePaintsModernGrip()
 {
-    // The movable-toolbar grip was the base style's bevel double-lines:
-    // WinUI's CommandBar has no grip glyph. The handle rect must remain as
-    // the drag affordance, but paint nothing inside it.
+    // The movable-toolbar grip was the base style's bevel double-lines.
+    // WinUI has no toolbar grip template, so the style paints a slim
+    // rounded capsule (separator insets, stroke token at rest) and keeps
+    // the handle rect as the drag affordance.
     QMainWindow window;
     QToolBar &bar = *window.addToolBar(QStringLiteral("Bar"));
     bar.setMovable(true);
@@ -912,22 +913,36 @@ void WinUI3MenusTest::toolBarHandlePaintsNoGlyph()
     QCOMPARE(handle.width(),
              bar.style()->pixelMetric(QStyle::PM_ToolBarHandleExtent, nullptr, &bar));
 
-    const QImage image = window.grab().toImage();
     const QRect mapped =
             QRect(bar.mapToGlobal(handle.topLeft()) - window.mapToGlobal(QPoint()), handle.size());
-    QColor surface;
-    bool first = true;
-    for (int y = mapped.top() + 1; y < mapped.bottom(); ++y) {
-        for (int x = mapped.left() + 1; x < mapped.right(); ++x) {
-            const QColor pixel = image.pixelColor(x, y);
-            if (first) {
-                surface = pixel;
-                first = false;
-            }
-            QCOMPARE(pixel, surface);
-        }
-    }
-    QVERIFY(!first);
+    const auto distance = [](const QColor &a, const QColor &b) {
+        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
+    };
+    const auto t = WinUI3::Private::tokens(option.palette);
+    const QPoint center(mapped.center().x(), mapped.center().y());
+    const QColor background = window.grab().toImage().pixelColor(mapped.right() + 1, center.y());
+    QColor under = option.palette.color(QPalette::Window);
+    under.setAlpha(255);
+    const auto composited = [&under](const QColor &over) {
+        QColor result = WinUI3::Private::mix(under, over, over.alphaF());
+        result.setAlpha(255);
+        return result;
+    };
+
+    setFrame(&bar, "_winui_hover_progress", 0.0);
+    const QImage rest = window.grab().toImage();
+    QVERIFY2(distance(rest.pixelColor(center), composited(t.stroke)) <= 12,
+             qPrintable(QStringLiteral("rest grip %1 vs stroke composite %2")
+                                .arg(rest.pixelColor(center).name(), composited(t.stroke).name())));
+    // Capsule corners keep the toolbar surface (no bevel lines at the edges).
+    QCOMPARE(rest.pixelColor(mapped.left() + 1, mapped.top() + 8), background);
+
+    setFrame(&bar, "_winui_hover_progress", 1.0);
+    const QImage hovered = window.grab().toImage();
+    QVERIFY2(distance(hovered.pixelColor(center), composited(t.strokeStrong)) <= 12,
+             qPrintable(QStringLiteral("hover grip %1 vs strong composite %2")
+                                .arg(hovered.pixelColor(center).name(),
+                                     composited(t.strokeStrong).name())));
 }
 
 void WinUI3MenusTest::dockWidgetContract()

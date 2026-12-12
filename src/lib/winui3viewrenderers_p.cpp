@@ -565,10 +565,30 @@ bool drawChromePrimitive(const Style *, QStyle::PrimitiveElement element,
     }
 
     if (element == QStyle::PE_IndicatorToolBarHandle) {
-        // WinUI's CommandBar has no drag-grip glyph (same precedent as the
-        // size grip, issue #110): paint nothing and let the base style's
-        // bevel lines go. The SE_ToolBarHandle rect still reserves the
-        // drag affordance and Qt's SizeAll cursor over it.
+        // WinUI's CommandBar has no toolbar grip template, so this is a
+        // consistency extension from pinned tokens: a slim rounded capsule
+        // matching the separator insets and the splitter-grip idiom
+        // (stroke at rest, strong on hover), replacing the base style's
+        // bevel double-lines. The SE_ToolBarHandle rect remains the drag
+        // affordance with Qt's SizeAll cursor over it.
+        const qreal hover = progress(widget, hoverProperty,
+                                     option->state & QStyle::State_MouseOver ? 1.0 : 0.0);
+        const QColor grip = mix(t.stroke, t.strokeStrong, hover);
+        const bool horizontal = option->state & QStyle::State_Horizontal;
+        QRectF gripRect;
+        if (horizontal) {
+            const qreal cx = option->rect.center().x();
+            gripRect = QRectF(cx - 1.5, option->rect.top() + 8, 3,
+                              qMax(0, option->rect.height() - 16));
+        } else {
+            const qreal cy = option->rect.center().y();
+            gripRect = QRectF(option->rect.left() + 8, cy - 1.5, qMax(0, option->rect.width() - 16),
+                              3);
+        }
+        if (gripRect.width() > 0 && gripRect.height() > 0) {
+            gripRect = snappedSplitterGrip(gripRect, horizontal, painter);
+            roundedRect(painter, gripRect, grip, Qt::transparent, 1.5);
+        }
         return true;
     }
 
