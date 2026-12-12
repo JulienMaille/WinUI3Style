@@ -627,11 +627,15 @@ public:
             return;
         m_syncing = true;
         const bool vertical = m_dock->features() & QDockWidget::DockWidgetVerticalTitleBar;
-        const int padding = (densityMetricsFor(m_dock).dockTitleHeight - DockTitleButtonExtent) / 2;
+        const int titleHeight = densityMetricsFor(m_dock).dockTitleHeight;
+        // Padding and the content floor stay pinned to the old 20 px content
+        // extent, not the button size (#277): deriving them from the smaller
+        // button would grow large-font titles by the difference.
+        const int padding = (titleHeight - 20) / 2;
         // Dock titles use BodyStrong typography (issue #112): inherited
         // SemiBold of the generic variable family, not Bold of the Text face.
         const QFont font = Private::winuiStrongFont(m_title->font());
-        const int contentExtent = qMax(DockTitleButtonExtent, QFontMetrics(font).height());
+        const int contentExtent = qMax(titleHeight - 2 * padding, QFontMetrics(font).height());
         const int extent = contentExtent + 2 * padding;
         const QSize strutSize = vertical ? QSize(contentExtent, 0) : QSize(0, contentExtent);
         if (m_strut->sizeHint() != strutSize) {
