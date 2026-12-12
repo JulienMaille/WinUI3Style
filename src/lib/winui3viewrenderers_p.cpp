@@ -1327,8 +1327,8 @@ static bool drawItemViewItemPrimitive(const QStyleOption *option, QPainter *pain
     return true;
 }
 
-bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
-                       const QStyleOption *option, QPainter *painter, const QWidget *widget)
+bool drawViewPrimitive(const Style *, QStyle::PrimitiveElement element, const QStyleOption *option,
+                       QPainter *painter, const QWidget *widget)
 {
     if (element == QStyle::PE_FrameTabBarBase) {
         const Tokens t = tokens(option->palette);
