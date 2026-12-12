@@ -1653,11 +1653,13 @@ bool drawViewControl(const Style *style, QStyle::ControlElement element, const Q
     if (element == QStyle::CE_Splitter) {
         const Tokens t = tokens(option->palette);
         // Issue #272: there is no WinUI Splitter template (microsoft-ui-xaml
-        // #5346 is still open), so this consistency extension stays on the
-        // pinned divider/control-stroke ramp. The ScrollBar thumb owns
+        // #5346 is still open), so this consistency extension rests on the
+        // pinned divider token. The ScrollBar thumb owns
         // ControlStrongFillColorDefaultBrush; reusing it here made a splitter
         // beside a scrolled text view render as an identical second hairline.
-        drawSplitterGrip(option, painter, widget, t.splitterStrokeHover);
+        // Splitter and dock grips share one color language: divider stroke
+        // at rest, accent on hover/press (thickness still ramps).
+        drawSplitterGrip(option, painter, widget, t.accentFill);
         return true;
     }
 

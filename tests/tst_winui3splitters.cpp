@@ -184,8 +184,9 @@ void WinUI3SplitterTest::splitterUsesDividerBrush()
     // Issue #272: a QSplitter beside a scrolling text view showed two identical
     // hairlines because the grip reused the ScrollBar thumb's
     // ControlStrongFillColorDefaultBrush. Test the mechanism: the rendered
-    // splitter strokes stay on their pinned divider/control-stroke ramp and
-    // differ from the pinned thumb ink in both themes.
+    // splitter rests on the pinned divider token, reaches accent on hover
+    // (the shared splitter/dock grip language), and differs from the
+    // pinned thumb ink in both themes.
     QSplitter splitter(Qt::Horizontal);
     splitter.addWidget(new QLabel(QStringLiteral("Left")));
     splitter.addWidget(new QLabel(QStringLiteral("Right")));
@@ -272,6 +273,9 @@ void WinUI3SplitterTest::splitterUsesDividerBrush()
         QVERIFY2(distance(hoverInk, barInk) > 24,
                  qPrintable(QStringLiteral("%1 hover splitter %2 vs thumb %3")
                                     .arg(themeName, hoverInk.name(), barInk.name())));
+        QVERIFY2(distance(hoverInk, t.accentFill) <= 12,
+                 qPrintable(QStringLiteral("%1 hover splitter %2 vs accent token %3")
+                                    .arg(themeName, hoverInk.name(), t.accentFill.name())));
     }
 }
 
