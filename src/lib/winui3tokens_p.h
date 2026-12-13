@@ -484,6 +484,8 @@ inline Tokens tokens(const QPalette &palette)
         QColor stroke;
         QColor strokeSecondary;
         QColor selectionAccent;
+        QColor base;
+        QColor alternateBase;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
         QColor accentFill;
 #endif
@@ -499,6 +501,8 @@ inline Tokens tokens(const QPalette &palette)
     const QColor stroke = palette.color(QPalette::Mid);
     const QColor strokeSecondary = palette.color(QPalette::Midlight);
     const QColor selectionAccent = palette.color(QPalette::Highlight);
+    const QColor base = palette.color(QPalette::Base);
+    const QColor alternateBase = palette.color(QPalette::AlternateBase);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
     const QColor accentFill = palette.color(QPalette::Accent);
 #endif
@@ -509,7 +513,8 @@ inline Tokens tokens(const QPalette &palette)
         if (entry.dark != dark || entry.window != window || entry.ink != ink
             || entry.control != control || entry.controlDisabled != controlDisabled
             || entry.stroke != stroke || entry.strokeSecondary != strokeSecondary
-            || entry.selectionAccent != selectionAccent
+            || entry.selectionAccent != selectionAccent || entry.base != base
+            || entry.alternateBase != alternateBase
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
             || entry.accentFill != accentFill
 #endif
@@ -529,6 +534,8 @@ inline Tokens tokens(const QPalette &palette)
     entry.stroke = stroke;
     entry.strokeSecondary = strokeSecondary;
     entry.selectionAccent = selectionAccent;
+    entry.base = base;
+    entry.alternateBase = alternateBase;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
     entry.accentFill = accentFill;
 #endif
