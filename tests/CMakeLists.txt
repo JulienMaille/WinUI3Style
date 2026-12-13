@@ -16,6 +16,7 @@ set(_winui3style_split_tests
     winui3style_combobox_tests tst_winui3combobox.cpp
     winui3style_editablecombo_tests tst_winui3editablecombo.cpp
     winui3style_surfaces_tests tst_winui3surfaces.cpp
+    winui3style_progress_tests tst_winui3progress.cpp
     winui3style_dialogs_tests tst_winui3dialogs.cpp
     winui3style_docktitles_tests tst_winui3docktitles.cpp
     winui3style_interaction_tests tst_winui3interaction.cpp

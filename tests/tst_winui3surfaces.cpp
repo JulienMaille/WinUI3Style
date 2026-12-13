@@ -82,8 +82,6 @@ private slots:
     void progressAnimationAndOrientations();
     void progressTextAndDisabledPaletteContract();
     void progressCompletedSingleValueRange();
-    void progressTimerScalingAndLifecycle();
-    void visibleProgressTracksMotionPreference();
 };
 
 void WinUI3SurfacesTest::contentLayerSurfacePredicate()
@@ -1295,71 +1293,6 @@ void WinUI3SurfacesTest::progressCompletedSingleValueRange()
     // busy [0,0] indeterminate branch. It must paint exactly like a full
     // conventional range.
     QCOMPARE(render(50, 50, 50), render(0, 100, 100));
-}
-
-void WinUI3SurfacesTest::progressTimerScalingAndLifecycle()
-{
-    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
-    QVERIFY(style);
-    QWidget host;
-    host.resize(420, 420);
-    QList<QProgressBar *> bars;
-    for (int i = 0; i < 100; ++i) {
-        auto *bar = new QProgressBar(&host);
-        bar->setRange(0, 0);
-        bar->setGeometry((i % 10) * 42, (i / 10) * 42, 40, 24);
-        bars.append(bar);
-    }
-    host.show();
-    QCoreApplication::processEvents();
-
-    const auto timers = style->findChildren<QTimer *>(QStringLiteral("_winui_progress_timer"),
-                                                      Qt::FindDirectChildrenOnly);
-    QCOMPARE(timers.size(), 1);
-    auto *timer = timers.constFirst();
-    QVERIFY(timer->isActive());
-    for (QProgressBar *bar : bars) {
-        QVERIFY(!bar->findChild<QTimer *>(QStringLiteral("_winui_progress_timer"),
-                                          Qt::FindDirectChildrenOnly));
-    }
-
-    host.hide();
-    QCoreApplication::processEvents();
-    QVERIFY(!timer->isActive());
-    host.show();
-    QCoreApplication::processEvents();
-    QVERIFY(timer->isActive());
-
-    delete bars.takeLast();
-    QVERIFY(timer->isActive());
-    qDeleteAll(bars);
-    bars.clear();
-    QCoreApplication::processEvents();
-    QVERIFY(!timer->isActive());
-}
-
-void WinUI3SurfacesTest::visibleProgressTracksMotionPreference()
-{
-    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
-    QVERIFY(style);
-    if (!WinUI3::Style::animationsAllowed())
-        QSKIP("Animation effects are disabled for this test session");
-    QProgressBar bar;
-    bar.setRange(0, 0);
-    bar.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&bar));
-    auto *progress = style->findChild<QTimer *>(QStringLiteral("_winui_progress_timer"));
-    auto *appearance =
-            style->findChild<QTimer *>(QStringLiteral("_winui_system_appearance_watchdog"));
-    QVERIFY(progress && appearance);
-    QVERIFY(progress->isActive());
-    {
-        DisableAnimationsGuard disableMotion;
-        QVERIFY(QMetaObject::invokeMethod(appearance, "timeout", Qt::DirectConnection));
-        QVERIFY(!progress->isActive());
-    }
-    QVERIFY(QMetaObject::invokeMethod(appearance, "timeout", Qt::DirectConnection));
-    QVERIFY(progress->isActive());
 }
 
 QTEST_MAIN(WinUI3SurfacesTest)
