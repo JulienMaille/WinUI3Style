@@ -149,9 +149,13 @@ inline QMargins tooltipContentMargins()
 constexpr int DockTitleHeight = 32;
 constexpr int CompactDockTitleHeight = 24;
 constexpr int DockTitleInset = 8;
-constexpr int DockTitleButtonExtent = 16;
+constexpr int DockTitleButtonExtent = 20;
 constexpr int DockTitleIconExtent = 10;
 constexpr int DockTitleButtonGap = 1;
+// Pull the command out by its own glyph padding so the outermost ink edge
+// shares the title's 8 px content inset with the first glyph of the caption.
+constexpr int DockTitleButtonInset =
+        DockTitleInset - (DockTitleButtonExtent - DockTitleIconExtent) / 2;
 // QMdiSubWindow header (consistency extension from the pinned TitleBar
 // metrics, issue #275): SH_TitleBar_NoBorder is on (matching the default
 // Windows style), so the header paints to the subwindow edges at 32 Standard /

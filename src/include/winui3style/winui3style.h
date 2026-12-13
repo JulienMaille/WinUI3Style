@@ -174,10 +174,10 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    // Applies the table-editor selection palette and tracks editor geometry
-    // so the item delegate suppresses text beneath active editors.
-    void polishTableEditor(QWidget *widget);
-    void unpolishTableEditor(QWidget *widget);
+    // Applies the table-editor selection palette and tracks item-view
+    // editor geometry so the delegate suppresses text beneath active editors.
+    void polishItemViewEditor(QWidget *widget);
+    void unpolishItemViewEditor(QWidget *widget);
     // Owns the generic TableView selection palette and its theme-refresh
     // connection; calendar polish may replace that connection afterwards.
     void polishTableViewSelectionPalette(QWidget *widget);

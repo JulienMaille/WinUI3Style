@@ -26,7 +26,7 @@
 #include "winui3slidertooltip_p.h"
 #include "winui3lineedithelpers_p.h"
 #include "winui3popupsurface_p.h"
-#include "winui3tableeditors_p.h"
+#include "winui3itemvieweditors_p.h"
 #include "winui3theme_p.h"
 #include "winui3tokens_p.h"
 #include "winui3typography_p.h"
@@ -629,9 +629,9 @@ public:
         m_syncing = true;
         const bool vertical = m_dock->features() & QDockWidget::DockWidgetVerticalTitleBar;
         const int titleHeight = densityMetricsFor(m_dock).dockTitleHeight;
-        // Padding and the content floor stay pinned to the old 20 px content
-        // extent, not the button size (#277): deriving them from the smaller
-        // button would grow large-font titles by the difference.
+        // Padding and the content floor keep the pinned 20 px command extent:
+        // the title height and the dock commands share it, so a title with the
+        // commands hidden still reports the same thickness.
         const int padding = (titleHeight - 20) / 2;
         // Dock titles use BodyStrong typography (issue #112): inherited
         // SemiBold of the generic variable family, not Bold of the Text face.
@@ -1020,7 +1020,7 @@ public:
           mode(initialMode),
           density(initialDensity),
           animationDriver(owner),
-          tableEditorTracker(owner)
+          itemViewEditorTracker(owner)
     {
         Private::StyleInteractionCallbacks callbacks;
         callbacks.animate = [this](QWidget *widget, const char *property, qreal target,
@@ -1638,25 +1638,25 @@ public:
         }
     }
 
-    void trackTableEditor(QTableView *table, QWidget *editor)
+    void trackItemViewEditor(QAbstractItemView *view, QWidget *editor)
     {
-        tableEditorTracker.track(table, editor);
+        itemViewEditorTracker.track(view, editor);
     }
 
-    void untrackTableEditor(QWidget *editor, bool clearProperty = true)
+    void untrackItemViewEditor(QWidget *editor, bool clearProperty = true)
     {
-        tableEditorTracker.untrackEditor(editor, clearProperty);
+        itemViewEditorTracker.untrackEditor(editor, clearProperty);
     }
 
-    void untrackTable(QTableView *table, bool clearProperties = true)
+    void untrackView(QAbstractItemView *view, bool clearProperties = true)
     {
-        tableEditorTracker.untrackTable(table, clearProperties);
+        itemViewEditorTracker.untrackView(view, clearProperties);
     }
 
-    bool tableEditorOverlaps(const QTableView *table, const QModelIndex &index,
-                             const QRect &itemRect)
+    bool itemViewEditorOverlaps(const QAbstractItemView *view, const QModelIndex &index,
+                                const QRect &itemRect)
     {
-        return tableEditorTracker.overlaps(table, index, itemRect);
+        return itemViewEditorTracker.overlaps(view, index, itemRect);
     }
 
     bool dark() const
@@ -1691,7 +1691,7 @@ public:
     QHash<QWidget *, QMetaObject::Connection> toggleDestroyConnections;
     QHash<QWidget *, QMetaObject::Connection> radioDestroyConnections;
     QHash<QWidget *, QMetaObject::Connection> tableConnections;
-    TableEditorTracker tableEditorTracker;
+    ItemViewEditorTracker itemViewEditorTracker;
     QHash<QCheckBox *, ToggleDragState> toggleDragStates;
     QHash<QWidget *, QPointer<QComboBox>> comboPopupAssociations;
     QHash<QComboBox *, QWidget *> comboPopupByCombo;
@@ -2327,8 +2327,8 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
 
     if (Private::drawViewControl(
                 this, element, option, painter, widget,
-                [this](const QTableView *table, const QModelIndex &index, const QRect &rect) {
-                    return d->tableEditorOverlaps(table, index, rect);
+                [this](const QAbstractItemView *view, const QModelIndex &index, const QRect &rect) {
+                    return d->itemViewEditorOverlaps(view, index, rect);
                 })) {
         return;
     }
@@ -2542,7 +2542,7 @@ void Style::polish(QWidget *widget)
     polishNavigationView(widget);
 
     polishTableViewSelectionPalette(widget);
-    polishTableEditor(widget);
+    polishItemViewEditor(widget);
 
     if (auto *toolButton = qobject_cast<QAbstractButton *>(widget)) {
         // The calendar navigation-bar lane paints Subtle flat at rest over
@@ -2578,7 +2578,7 @@ void Style::polish(QWidget *widget)
     Private::armPolishedSurfaceForBackdrop(widget);
 }
 
-void Style::polishTableEditor(QWidget *widget)
+void Style::polishItemViewEditor(QWidget *widget)
 {
     if (auto *editor = qobject_cast<QLineEdit *>(widget);
         editor && qobject_cast<const QTableView *>(itemView(editor))) {
@@ -2591,13 +2591,14 @@ void Style::polishTableEditor(QWidget *widget)
         editor->setPalette(palette);
     }
 
-    if (auto *view = qobject_cast<QTableView *>(const_cast<QAbstractItemView *>(itemView(widget)));
+    if (auto *view = const_cast<QAbstractItemView *>(itemView(widget));
         view && widget->parentWidget() == view->viewport()) {
         // Editors are children of the viewport and are polished after the
         // delegate creates them. Track that lifecycle in the style so item
         // painting can suppress display text even when Qt omits
-        // State_Editing from the real delegate option.
-        d->trackTableEditor(view, widget);
+        // State_Editing from the real delegate option (persistent editors
+        // on non-editable cells, e.g. Qt Designer's property editor).
+        d->trackItemViewEditor(view, widget);
     }
 }
 
@@ -3143,7 +3144,7 @@ void Style::unpolish(QWidget *widget)
                 widget->setProperty(roleProperty, {});
         }
         unpolishNavigationView(widget);
-        unpolishTableEditor(widget);
+        unpolishItemViewEditor(widget);
         unpolishCheckableWidget(widget);
         unpolishTableViewSelectionPalette(widget);
         if (auto *checkBox = qobject_cast<QCheckBox *>(widget))
@@ -3196,12 +3197,12 @@ void Style::unpolishContentDialog(QWidget *widget)
         restoreContentDialogState(dialog, false);
 }
 
-void Style::unpolishTableEditor(QWidget *widget)
+void Style::unpolishItemViewEditor(QWidget *widget)
 {
-    if (auto *table = qobject_cast<QTableView *>(widget))
-        d->untrackTable(table);
-    else if (qobject_cast<const QTableView *>(itemView(widget)))
-        d->untrackTableEditor(widget);
+    if (auto *view = qobject_cast<QAbstractItemView *>(widget))
+        d->untrackView(view);
+    else if (itemView(widget))
+        d->untrackItemViewEditor(widget);
 }
 
 void Style::unpolishTableViewSelectionPalette(QWidget *widget)
