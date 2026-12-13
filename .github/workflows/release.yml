@@ -140,6 +140,10 @@ jobs:
               echo 'Release artifacts are incomplete.' >&2
               exit 1
             }
-          gh release create "$RELEASE_TAG" release-assets/* \
-            --title "$RELEASE_TAG" \
-            --notes "Build of WinUI3Style (Qt ${{ env.QT_VERSION }}): Windows x64 and Linux x64 Gallery packages."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --title "$RELEASE_TAG" \
+              --notes "Build of WinUI3Style (Qt ${{ env.QT_VERSION }}): Windows x64 and Linux x64 Gallery packages."
+          fi
