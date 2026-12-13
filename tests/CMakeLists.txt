@@ -276,6 +276,17 @@ if(WINUI3STYLE_BUILD_PLUGIN)
     add_dependencies(winui3style_graphicsview_tests winui3styleplugin)
 endif()
 
+# QMdiSubWindow header contracts (issue #275): TitleBar-metric consistency
+# extension; Qt retains subwindow management and hit testing.
+add_executable(winui3style_mdi_tests tst_winui3mdi.cpp)
+target_include_directories(winui3style_mdi_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/lib)
+target_link_libraries(winui3style_mdi_tests PRIVATE
+    WinUI3::Widgets Qt${QT_VERSION_MAJOR}::Test Qt${QT_VERSION_MAJOR}::Widgets)
+if(WINUI3STYLE_BUILD_PLUGIN)
+    add_dependencies(winui3style_mdi_tests winui3styleplugin)
+endif()
+
 # DataGrid-like table header + sort indicator contracts (60 KB cap: views has
 # no headroom). Same shape as winui3style_scrollbarcard_tests: links the
 # public library plus Qt Test/Widgets, resolves the trailing-column seam in
@@ -547,6 +558,7 @@ set(_winui3style_linked_test_targets
         winui3style_scrollbarcard_tests
         winui3style_splitter_tests
         winui3style_graphicsview_tests
+        winui3style_mdi_tests
         winui3style_tableheader_tests
         winui3style_micabackdrop_tests
         winui3style_micatheme_tests
@@ -675,6 +687,8 @@ add_test(NAME winui3style_splitter_unit
          COMMAND winui3style_splitter_tests)
 add_test(NAME winui3style_graphicsview_unit
          COMMAND winui3style_graphicsview_tests)
+add_test(NAME winui3style_mdi_unit
+         COMMAND winui3style_mdi_tests)
 add_test(NAME winui3style_tableheader_unit
          COMMAND winui3style_tableheader_tests)
 add_test(NAME winui3style_rubberband_unit

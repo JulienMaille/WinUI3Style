@@ -55,6 +55,8 @@ set(winui3style_sources
     winui3complex_rangecontrols_p.cpp
     winui3complex_toolgroup_p.h
     winui3complex_toolgroup_p.cpp
+    winui3complex_mdi_p.h
+    winui3complex_mdi_p.cpp
     winui3viewrenderers_p.h
     winui3viewrenderers_p.cpp
     winui3tokens_p.h
