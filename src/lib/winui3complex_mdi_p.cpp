@@ -82,7 +82,7 @@ void paintTitleButton(QPainter *painter, const QRect &slot, Icon glyph, TitleBut
 QPainterPath roundedTopPath(const QRect &rect)
 {
     const QRectF r(rect);
-    const qreal radius = ControlRadius;
+    const qreal radius = MdiFrameRadius;
     QPainterPath path;
     path.addRoundedRect(r, radius, radius);
     QPainterPath bottom;

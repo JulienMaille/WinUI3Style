@@ -296,6 +296,10 @@ void WinUI3MdiTest::mdiTitleBarButtonStates()
     const QImage closePressed = render(QStyle::SC_TitleBarCloseButton, QStyle::State_Sunken);
     QCOMPARE(closePressed.pixelColor(closeSlot.left() + 1, closeSlot.center().y()).rgb(),
              t.captionClosePressed.rgb());
+    // The flush close fill follows the 8 px window-frame corner: the extreme
+    // corner pixel stays unpainted, the arc interior is caption red.
+    QVERIFY(closeHover.pixelColor(399, 0).rgb() != t.captionCloseHover.rgb());
+    QCOMPARE(closeHover.pixelColor(399, 8).rgb(), t.captionCloseHover.rgb());
 
     const QImage minHover = render(QStyle::SC_TitleBarMinButton, QStyle::State_MouseOver);
     QCOMPARE(minHover.pixelColor(minSlot.left() + 3, minSlot.center().y()),

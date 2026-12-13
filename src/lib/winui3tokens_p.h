@@ -161,6 +161,9 @@ constexpr int MdiTitleHeight = 32;
 constexpr int MdiCompactTitleHeight = 24;
 constexpr int MdiTitleButtonExtent = 32;
 constexpr int MdiTitleIconExtent = 16;
+// QMdiSubWindow is a window frame, not a card: its outer corners follow the
+// Windows 11 window rounding (8 px), not ControlCornerRadius.
+constexpr qreal MdiFrameRadius = 8.0;
 constexpr int VeiledCardAlpha = 178;
 inline QColor veiledCard(const QColor &layer, bool onBackdrop)
 {

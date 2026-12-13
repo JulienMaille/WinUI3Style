@@ -1363,7 +1363,7 @@ bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
             return false;
         const Tokens t = tokens(option->palette);
         roundedRect(painter, QRectF(option->rect).adjusted(0, 0, -1, -1), t.surface, t.cardStroke,
-                    ControlRadius);
+                    MdiFrameRadius);
         return true;
     }
 
