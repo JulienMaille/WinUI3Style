@@ -635,8 +635,8 @@ QRect subElementRect(const Style *style, QStyle::SubElement element, const QStyl
             const int offset = element == QStyle::SE_DockWidgetFloatButton && dock->closable
                     ? slot + DockTitleButtonGap
                     : 0;
-            logical = QRect(length - DockTitleInset - slot - offset, (thickness - slot) / 2, slot,
-                            slot);
+            logical = QRect(length - DockTitleButtonInset - slot - offset, (thickness - slot) / 2,
+                            slot, slot);
         }
         if (vertical) {
             // The title reads bottom-up; its trailing edge (buttons) is top.

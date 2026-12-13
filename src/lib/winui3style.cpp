@@ -628,9 +628,9 @@ public:
         m_syncing = true;
         const bool vertical = m_dock->features() & QDockWidget::DockWidgetVerticalTitleBar;
         const int titleHeight = densityMetricsFor(m_dock).dockTitleHeight;
-        // Padding and the content floor stay pinned to the old 20 px content
-        // extent, not the button size (#277): deriving them from the smaller
-        // button would grow large-font titles by the difference.
+        // Padding and the content floor keep the pinned 20 px command extent:
+        // the title height and the dock commands share it, so a title with the
+        // commands hidden still reports the same thickness.
         const int padding = (titleHeight - 20) / 2;
         // Dock titles use BodyStrong typography (issue #112): inherited
         // SemiBold of the generic variable family, not Bold of the Text face.
