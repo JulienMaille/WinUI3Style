@@ -251,6 +251,11 @@ A row may be marked **verified** in `coverage.md` only when:
 - any deliberate Qt/WinUI deviation is written down;
 - the demo exposes the control and the states needed to reproduce the review.
 
+Pre-tagging checklist: before tagging a release, run the `native`-labelled
+tests (`ctest -L native`) on an interactive Windows desktop session. CI
+excludes them (`-LE native`) because they need that session, so green CI
+does not cover them.
+
 Any later regression reopens the row. “Partial” is an acceptable status;
 unearned “verified” is not.
 
