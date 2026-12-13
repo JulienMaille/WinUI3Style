@@ -35,6 +35,7 @@
 #include <QCommandLinkButton>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDynamicPropertyChangeEvent>
 #include <QEvent>
 #include <QDockWidget>
 #include <QFocusEvent>
@@ -149,6 +150,7 @@ private slots:
     void init();
     void cleanup();
     void settingsCardExpansion();
+    void settingsCardExpansionHostDeletedDuringPropertyChange();
     void settingsCardContentGeometry_data();
     void settingsCardContentGeometry();
     void settingsCardWrappedContentFits_data();
@@ -224,6 +226,52 @@ void WinUI3SettingsCardTest::settingsCardExpansion()
     const qreal reverse = card.property("expansionProgress").toReal();
     QVERIFY(reverse > 0.0 && reverse < 1.0);
     QTRY_VERIFY(card.property("expansionProgress").toReal() < 0.01);
+}
+
+void WinUI3SettingsCardTest::settingsCardExpansionHostDeletedDuringPropertyChange()
+{
+    // Installed before the card is polished, so during the controller's own
+    // setProperty dispatch the style filter runs first (recursion-guarded)
+    // and this filter deletes the expansion host next. The controller must
+    // not dereference the host afterwards.
+    struct HostDeleter final : public QObject
+    {
+        QWidget *host = nullptr;
+        bool eventFilter(QObject *watched, QEvent *event) override
+        {
+            if (host && event->type() == QEvent::DynamicPropertyChange
+                && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName()
+                        == WinUI3::Style::SettingsCardExpandedProperty) {
+                QWidget *doomed = host;
+                host = nullptr;
+                delete doomed;
+            }
+            return QObject::eventFilter(watched, event);
+        }
+    };
+
+    const auto parts = makeStockSettingsCard();
+    const QPointer<QWidget> guardedHost = parts.details;
+    HostDeleter deleter;
+    deleter.host = parts.details;
+    parts.card->installEventFilter(&deleter);
+    parts.card->resize(420, 200);
+    parts.card->show();
+    QCoreApplication::processEvents();
+    QVERIFY(guardedHost);
+
+    // Click the header: the controller's own setProperty inside
+    // setSettingsCardExpanded is the dispatch that deletes the host.
+    QTest::mousePress(parts.card, Qt::LeftButton, Qt::NoModifier, QPoint(20, 20));
+    QTest::mouseRelease(parts.card, Qt::LeftButton, Qt::NoModifier, QPoint(20, 20));
+
+    QVERIFY(!guardedHost);
+    QVERIFY(parts.card->property(WinUI3::Style::SettingsCardExpandedProperty).toBool());
+    // The controller must bail out after the dispatch: no expansion
+    // progress recorded and no expansion animation created for a dead host.
+    QCOMPARE(frameReal(parts.card, "_winui_card_expansion_progress"), 0.0);
+    QVERIFY(!parts.card->findChild<QVariantAnimation *>());
+    delete parts.card;
 }
 
 void WinUI3SettingsCardTest::settingsCardDesignerPropertyBindings()

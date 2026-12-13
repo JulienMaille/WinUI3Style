@@ -98,6 +98,7 @@ public:
 
     bool eventFilter(QObject *watched, QEvent *event);
     void watchToolBox(QToolBox *box);
+    void forgetComboPress(QComboBox *combo);
     void stopSettingsCardAnimation(QWidget *card);
 
 private:

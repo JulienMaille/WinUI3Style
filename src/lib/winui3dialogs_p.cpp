@@ -317,8 +317,13 @@ public:
 
     void setColors(const QColor &fill, const QColor &stroke)
     {
-        if (m_fill == fill && m_stroke == stroke)
+        if (m_fill == fill && m_stroke == stroke) {
+            // Same forced-repaint contract as WizardFooterSurface::setColors:
+            // a theme switch can re-resolve to the same stored colors while
+            // the backing store still holds the previous theme's pixels.
+            update();
             return;
+        }
         m_fill = fill;
         m_stroke = stroke;
         update();
@@ -406,6 +411,7 @@ private:
         setGeometry(0, top, m_dialog->width(), m_dialog->height() - top);
         lower();
         setVisible(m_dialog->isVisible());
+        m_dialog->update(geometry());
 
         if (messageBox) {
             auto *label = messageBox->findChild<QLabel *>(QStringLiteral("qt_msgbox_label"),

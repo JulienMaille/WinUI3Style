@@ -56,6 +56,7 @@ private slots:
     void init();
     void cleanup();
     void backdropLifecycleContract();
+    void surfaceSyncSurvivesPaletteChangeDeletingIsland();
     void contentLayerSurfacePredicate();
     void backdropButtonRepaintDoesNotAccumulate();
     void backdropSliderInsideOpaqueCardKeepsCardFill();
@@ -103,6 +104,41 @@ void WinUI3SurfacesTest::contentLayerSurfacePredicate()
         QCOMPARE(WinUI3::Private::isContentLayerSurface(surface), original);
         QCOMPARE(WinUI3::Private::isContentLayerSurface(surface, name), original);
     }
+}
+
+void WinUI3SurfacesTest::surfaceSyncSurvivesPaletteChangeDeletingIsland()
+{
+    // Deleting a later island from a PaletteChange handler on an earlier
+    // one must not dangle the sync loop's snapshot.
+    struct PaletteChangeDeleter final : public QObject
+    {
+        QWidget *victim = nullptr;
+        bool eventFilter(QObject *watched, QEvent *event) override
+        {
+            if (victim && event->type() == QEvent::PaletteChange) {
+                QWidget *doomed = victim;
+                victim = nullptr;
+                delete doomed;
+            }
+            return QObject::eventFilter(watched, event);
+        }
+    };
+
+    QWidget window;
+    auto *first = new QWidget(&window);
+    first->setProperty(WinUI3::Style::SurfaceProperty, QStringLiteral("content"));
+    auto *second = new QWidget(&window);
+    second->setProperty(WinUI3::Style::SurfaceProperty, QStringLiteral("content"));
+    const QPointer<QWidget> guardedSecond = second;
+
+    PaletteChangeDeleter deleter;
+    deleter.victim = second;
+    first->installEventFilter(&deleter);
+
+    WinUI3::Private::syncContentSurfacesForBackdrop(&window);
+
+    QVERIFY(!guardedSecond);
+    QVERIFY(WinUI3::Private::isTransparentizedForBackdrop(first));
 }
 
 void WinUI3SurfacesTest::initTestCase()

@@ -50,6 +50,11 @@ QVariant FramePropertyRegistry::value(const QObject *object, const QByteArray &n
     if (objectIt == m_objects.cend())
         return {};
 
+    // Refresh recency on read as well as on set(): paint paths read focus
+    // and hover state from widgets that may go long stretches without a
+    // set(), and FIFO eviction must not drop a still-active widget.
+    m_objectInsertionOrder.splice(m_objectInsertionOrder.end(), m_objectInsertionOrder,
+                                  objectIt->orderIt);
     const auto valueIt = objectIt->values.constFind(name);
     return valueIt == objectIt->values.cend() ? QVariant{} : valueIt.value();
 }
@@ -96,14 +101,14 @@ FramePropertyRegistry::ObjectState *FramePropertyRegistry::ensureObject(QObject 
         return nullptr;
 
     auto objectIt = m_objects.find(object);
-    if (objectIt != m_objects.end())
+    if (objectIt != m_objects.end()) {
+        m_objectInsertionOrder.splice(m_objectInsertionOrder.end(), m_objectInsertionOrder,
+                                      objectIt->orderIt);
         return &objectIt.value();
-
-    while (m_objects.size() >= MaxObjects && !m_objectInsertionOrder.isEmpty()) {
-        QObject *oldest = m_objectInsertionOrder.front();
-        m_objectInsertionOrder.pop_front();
-        removeObject(oldest, true);
     }
+
+    while (m_objects.size() >= MaxObjects && !m_objectInsertionOrder.empty())
+        removeObject(m_objectInsertionOrder.front(), true);
 
     // The order list can only be empty when the hash is empty, but retain the
     // guard so the invariant remains true if this code is changed later.
@@ -139,8 +144,8 @@ FramePropertyRegistry::ObjectState *FramePropertyRegistry::ensureObject(QObject 
                 }
             });
 
+    state.orderIt = m_objectInsertionOrder.insert(m_objectInsertionOrder.end(), object);
     objectIt = m_objects.insert(object, std::move(state));
-    m_objectInsertionOrder.push_back(object);
     return &objectIt.value();
 }
 
@@ -222,9 +227,8 @@ void FramePropertyRegistry::removeObject(QObject *object, bool disconnectDestroy
     if (disconnectDestroyedSignal)
         QObject::disconnect(objectIt->destroyedConnection);
 
+    m_objectInsertionOrder.erase(objectIt->orderIt);
     m_objects.erase(objectIt);
-
-    m_objectInsertionOrder.removeOne(object);
 }
 
 void FramePropertyRegistry::clearObject(QObject *object)

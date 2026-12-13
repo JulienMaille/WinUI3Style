@@ -628,9 +628,12 @@ void applyMenuRoundedMask(QMenu *menu)
     if (QGuiApplication::platformName() == QStringLiteral("windows")) {
         constexpr DWORD cornerPreferenceAttribute = 33; // DWMWA_WINDOW_CORNER_PREFERENCE
         DWORD preference = 0;
-        if (SUCCEEDED(DwmGetWindowAttribute(reinterpret_cast<HWND>(menu->winId()),
-                                            cornerPreferenceAttribute, &preference,
-                                            sizeof(preference)))
+        // internalWinId() never manufactures a native window (submenus
+        // materialize theirs only after Show); no handle, no read-back.
+        const HWND hwnd = reinterpret_cast<HWND>(menu->internalWinId());
+        if (hwnd
+            && SUCCEEDED(DwmGetWindowAttribute(hwnd, cornerPreferenceAttribute, &preference,
+                                               sizeof(preference)))
             && preference == 2) { // DWMWCP_ROUND
             if (!menu->mask().isEmpty())
                 menu->clearMask();

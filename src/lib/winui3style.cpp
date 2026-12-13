@@ -3074,8 +3074,10 @@ void Style::unpolish(QWidget *widget)
             restoreCompleterPopup(lineEdit, this);
         }
     }
-    if (auto *combo = qobject_cast<QComboBox *>(widget))
+    if (auto *combo = qobject_cast<QComboBox *>(widget)) {
         d->unregisterComboPopup(combo);
+        d->interactionController->forgetComboPress(combo);
+    }
     if (widget && widget->isWindow() && widget->windowType() == Qt::Popup)
         d->unregisterComboPopup(widget);
     // Let the base style release its state before restoring application-owned

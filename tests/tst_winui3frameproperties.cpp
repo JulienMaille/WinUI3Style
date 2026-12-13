@@ -3,10 +3,12 @@
 
 #include <QCoreApplication>
 #include <QObject>
+#include <vector>
 #include <QSignalSpy>
 #include <QThread>
 #include <QtTest>
 
+#include <memory>
 #include <type_traits>
 
 using WinUI3::Private::FramePropertyRegistry;
@@ -28,6 +30,7 @@ private slots:
     void boundsPropertiesPerObject();
     void offThreadPublicAccessIsRejected();
     void destroyedOnOwningWorkerThreadCleansUpOnGuiThread();
+    void recentlyTouchedObjectSurvivesEviction();
 };
 
 void FramePropertyRegistryTest::storesValuesWithoutDynamicProperties()
@@ -173,6 +176,30 @@ void FramePropertyRegistryTest::destroyedOnOwningWorkerThreadCleansUpOnGuiThread
     registry.set(&probe, "value", 2);
     QCOMPARE(registry.value(&probe, "value").toInt(), 2);
     registry.clearObject(&probe);
+}
+
+void FramePropertyRegistryTest::recentlyTouchedObjectSurvivesEviction()
+{
+    FramePropertyRegistry &registry = FramePropertyRegistry::instance();
+    QObject first;
+    registry.set(&first, "value", 1);
+
+    std::vector<std::unique_ptr<QObject>> others;
+    others.reserve(2050);
+    const auto addOther = [&] {
+        others.push_back(std::make_unique<QObject>());
+        registry.set(others.back().get(), "value", 1);
+    };
+    for (int i = 0; i < 2047; ++i)
+        addOther();
+
+    // Touch the oldest entry: re-setting it must protect it from eviction
+    // when the cap is exceeded by the next inserts.
+    registry.set(&first, "value", 2);
+    addOther();
+    addOther();
+
+    QCOMPARE(registry.value(&first, "value").toInt(), 2);
 }
 
 QTEST_MAIN(FramePropertyRegistryTest)

@@ -43,20 +43,34 @@ bool hasSegoeIconFont()
 
 const QFont &menuChevronFont()
 {
-    static const QFont font = [] {
+    // Cached across paints, but invalidated when the font database changes
+    // (the same signal IconRuntime syncs to): a family installed/removed at
+    // runtime must not leave the PUA chevron glyphs in a substituted font.
+    struct ChevronFontCache
+    {
+        QFont font;
+        bool initialized = false;
+        ChevronFontCache()
+        {
+            if (auto *application = qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+                QObject::connect(application, &QGuiApplication::fontDatabaseChanged, application,
+                                 [this] { initialized = false; });
+        }
+    };
+    static ChevronFontCache cache;
+    if (!cache.initialized) {
         const QString fluent = QStringLiteral("Segoe Fluent Icons");
         const QString mdl2 = QStringLiteral("Segoe MDL2 Assets");
         const QStringList families = Private::fontFamilies();
         if (families.contains(fluent) || families.contains(mdl2)) {
-            QFont result(families.contains(fluent) ? fluent : mdl2);
-            result.setPixelSize(MenuChevronFontSize);
-            return result;
+            cache.font.setFamily(families.contains(fluent) ? fluent : mdl2);
+        } else {
+            cache.font = QFont();
         }
-        QFont result;
-        result.setPixelSize(MenuChevronFontSize);
-        return result;
-    }();
-    return font;
+        cache.font.setPixelSize(MenuChevronFontSize);
+        cache.initialized = true;
+    }
+    return cache.font;
 }
 
 const QString &menuChevronGlyph(bool rightToLeft)
@@ -175,7 +189,7 @@ bool drawMenuPrimitive(const Style *, QStyle::PrimitiveElement element, const QS
 // Menu row (CE_MenuItem): separator, hover/press pill, check, shortcut column,
 // submenu chevron and icon, for QMenu rows and QComboBox popup rows. Split out
 // of drawMenuControl.
-static bool drawMenuItemControl(const Style *, const QStyleOption *option, QPainter *painter,
+static bool drawMenuItemControl(const Style *style, const QStyleOption *option, QPainter *painter,
                                 const QWidget *widget, const Tokens &t)
 {
     if (const auto *menu = qstyleoption_cast<const QStyleOptionMenuItem *>(option)) {
@@ -368,7 +382,9 @@ static bool drawMenuItemControl(const Style *, const QStyleOption *option, QPain
         const QRect textRect = QStyle::visualRect(menu->direction, menu->rect, logicalText);
         int itemFlags = QStyle::visualAlignment(menu->direction, Qt::AlignLeft | Qt::AlignVCenter)
                 | Qt::TextShowMnemonic;
-        if (QApplication::style()->styleHint(QStyle::SH_UnderlineShortcut, option, widget) == 0)
+        if ((style ? static_cast<const QStyle *>(style) : QApplication::style())
+                    ->styleHint(QStyle::SH_UnderlineShortcut, option, widget)
+            == 0)
             itemFlags |= Qt::TextHideMnemonic;
         painter->drawText(textRect, itemFlags,
                           metrics.elidedText(itemText, Qt::ElideRight, textRect.width()));
@@ -447,7 +463,9 @@ bool drawMenuControl(const Style *style, QStyle::ControlElement element, const Q
             // (which reserves 8 px) clipped four pixels from tight labels.
             const int textInset = qMin(10, densityMetricsFor(widget).menuBarHorizontalPadding);
             int barFlags = Qt::AlignCenter | Qt::TextShowMnemonic | Qt::TextSingleLine;
-            if (QApplication::style()->styleHint(QStyle::SH_UnderlineShortcut, option, widget) == 0)
+            if ((style ? static_cast<const QStyle *>(style) : QApplication::style())
+                        ->styleHint(QStyle::SH_UnderlineShortcut, option, widget)
+                == 0)
                 barFlags |= Qt::TextHideMnemonic;
             painter->drawText(item->rect.adjusted(textInset, 0, -textInset, 0), barFlags,
                               item->text);
