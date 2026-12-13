@@ -1382,7 +1382,7 @@ bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
 // decoration for list/tree/table rows. Split out of drawViewControl.
 static bool drawItemViewItemControl(const Style *style, const QStyleOption *option,
                                     QPainter *painter, const QWidget *widget,
-                                    const TableEditorOverlap &tableEditorOverlap)
+                                    const ItemViewEditorOverlap &itemViewEditorOverlap)
 {
     if (const auto *source = qstyleoption_cast<const QStyleOptionViewItem *>(option)) {
         const bool calendar = calendarPopupView(widget);
@@ -1444,9 +1444,13 @@ static bool drawItemViewItemControl(const Style *style, const QStyleOption *opti
                             source->state & QStyle::State_Selected ? QIcon::On : QIcon::Off);
         }
 
-        const bool tableEditing = tableView && tableEditorOverlap
-                && tableEditorOverlap(tableView, source->index, source->rect);
-        if ((source->features & QStyleOptionViewItem::HasDisplay) && !tableEditing) {
+        // An editor over this cell paints the text itself (inset from the
+        // item text rect), so the delegate text must not show through it.
+        // Qt omits any editing state for persistent editors on non-editable
+        // cells (Qt Designer property editor), hence the tracked overlap.
+        const bool editing = view && itemViewEditorOverlap
+                && itemViewEditorOverlap(view, source->index, source->rect);
+        if ((source->features & QStyleOptionViewItem::HasDisplay) && !editing) {
             const bool hasLeadingContent = (source->features & QStyleOptionViewItem::HasDecoration)
                     || (source->features & QStyleOptionViewItem::HasCheckIndicator);
             // The leading 42px reservation must follow the reading
@@ -1521,7 +1525,7 @@ static bool drawItemViewItemControl(const Style *style, const QStyleOption *opti
 
 bool drawViewControl(const Style *style, QStyle::ControlElement element, const QStyleOption *option,
                      QPainter *painter, const QWidget *widget,
-                     const TableEditorOverlap &tableEditorOverlap)
+                     const ItemViewEditorOverlap &itemViewEditorOverlap)
 {
     if (element == QStyle::CE_RubberBand) {
         if (const auto *band = qstyleoption_cast<const QStyleOptionRubberBand *>(option)) {
@@ -1563,7 +1567,7 @@ bool drawViewControl(const Style *style, QStyle::ControlElement element, const Q
     }
 
     if (element == QStyle::CE_ItemViewItem)
-        return drawItemViewItemControl(style, option, painter, widget, tableEditorOverlap);
+        return drawItemViewItemControl(style, option, painter, widget, itemViewEditorOverlap);
 
     if (element == QStyle::CE_Splitter) {
         const Tokens t = tokens(option->palette);

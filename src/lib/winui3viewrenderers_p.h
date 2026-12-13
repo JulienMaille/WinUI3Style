@@ -22,18 +22,18 @@ namespace WinUI3 {
 class Style;
 
 namespace Private {
-using TableEditorOverlap =
-        std::function<bool(const QTableView *, const QModelIndex &, const QRect &)>;
+using ItemViewEditorOverlap =
+        std::function<bool(const QAbstractItemView *, const QModelIndex &, const QRect &)>;
 
 bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
                        const QStyleOption *option, QPainter *painter, const QWidget *widget);
-// drawViewControl: tableEditorOverlap may be empty/null, which means "no
+// drawViewControl: itemViewEditorOverlap may be empty/null, which means "no
 // overlap check" (not an error). The paint path must guard with
-// `if (tableEditorOverlap)` before invoking it; calling an empty
+// `if (itemViewEditorOverlap)` before invoking it; calling an empty
 // std::function would throw std::bad_function_call in the paint path.
 bool drawViewControl(const Style *style, QStyle::ControlElement element, const QStyleOption *option,
                      QPainter *painter, const QWidget *widget,
-                     const TableEditorOverlap &tableEditorOverlap);
+                     const ItemViewEditorOverlap &itemViewEditorOverlap);
 
 // PE_Widget backdrop branches the facade used to own: calendar lane,
 // card viewport / card interior, island erase and popup tint. Returns false

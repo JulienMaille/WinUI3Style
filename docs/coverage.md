@@ -1,5 +1,43 @@
 # Control coverage ledger
 
+## Designer tree editor double-draw (2026-12-13)
+
+Mapping unchanged: `QTreeView`/`QListView`/`QTableView` rows keep their
+existing item-view mapping; this is a defect fix in the shared
+`CE_ItemViewItem` paint path, not a new control mapping.
+
+Defect: in Qt Designer, selecting a non-editable property-editor cell
+(e.g. the `geometry` value `[0,0,480x180]`) opens a persistent editor over
+the cell on selection. The editor paints its text inset from the cell
+edge while the style also painted the delegate text underneath at
+`SE_ItemViewItemText`, so the value showed doubled, offset by a few
+pixels. Qt omits any editing state for such persistent editors, which is
+why the existing table-only editor suppression never applied to trees.
+
+Fix: `ItemViewEditorTracker` (formerly table-only) now tracks live
+editors for every `QAbstractItemView`, and `CE_ItemViewItem` suppresses
+the display text of any cell a tracked editor overlaps. Live editors
+remain the only text source in that cell either way.
+
+Evidence: `treeEditingPaintContract` (`tst_winui3views.cpp`) opens a real
+persistent editor on a non-editable `QTreeWidget` cell and asserts the
+tracked-editor property, the editor/cell overlap geometry, and that the
+rendered cell is pixel-identical to the same cell rendered without
+display text. It was RED before the fix (text painted underneath) and is
+GREEN now; `tableEditingPaintContract` still passes. Full serial suite:
+94/96 pass; the remaining `winui3style_image_comparison_contract` and
+`winui3style_snapshot_matrix` failures are a local Pillow
+`get_flattened_data` environment error that fires before any pixel
+comparison and is unrelated to this change. Live Qt Designer replay
+(2026-12-13): a 480x180 form's `geometry` cell was clicked in the real
+Designer property editor — with the stale pre-fix Release plugin the
+value doubled (captured), with the rebuilt Release plugin it paints
+once, and a second group cell (`sizePolicy`) plus a repeat geometry
+click also paint once each. Note Designer loads the Release plugin
+(`qwinui3style.dll`), so a Debug-only build does not update a running
+Designer. The item-view rows stay at their current status, not verified,
+pending the broader live WinUI comparison.
+
 ## Stock subclass audit: QFontComboBox and QUndoView (2026-12-09)
 
 Mapping: `QFontComboBox` is a `QComboBox` and `QUndoView` is a `QListView`

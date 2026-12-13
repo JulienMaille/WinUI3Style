@@ -108,6 +108,7 @@ private slots:
     void treeViewContract();
     void treeSelectionMarkerLeadingEdge();
     void tableEditingPaintContract();
+    void treeEditingPaintContract();
     void richEditBoxContract();
     void sliderExtremeRangeTicks();
     void itemViewMouseFocusReset();
@@ -676,7 +677,7 @@ void WinUI3ViewsTest::tableEditingPaintContract()
     QTRY_VERIFY_WITH_TIMEOUT(!table.findChildren<QLineEdit *>().isEmpty(), 1000);
     QLineEdit *editor = table.findChildren<QLineEdit *>().constFirst();
     QVERIFY(editor->isVisible());
-    QVERIFY(editor->property("_winui_table_editor").toBool());
+    QVERIFY(editor->property("_winui_itemview_editor").toBool());
     QStyleOptionViewItem option;
     option.initFrom(table.viewport());
     option.widget = table.viewport();
@@ -705,6 +706,56 @@ void WinUI3ViewsTest::tableEditingPaintContract()
     unselected.state &= ~QStyle::State_Selected;
     QVERIFY(editing.pixelColor(120, 18) != render(unselected).pixelColor(120, 18));
     QVERIFY(editing.pixelColor(8, 18).alpha() > 0);
+}
+
+void WinUI3ViewsTest::treeEditingPaintContract()
+{
+    // Designer property editor: a persistent editor sits over a
+    // non-editable tree cell (the geometry value), so the delegate
+    // option carries no State_Editing. The cell text must not also be
+    // painted underneath the editor, or it shows through offset.
+    QTreeWidget tree;
+    tree.setColumnCount(2);
+    auto *item = new QTreeWidgetItem(
+            &tree, { QStringLiteral("geometry"), QStringLiteral("[0,0,480x180]") });
+    item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+    tree.setEditTriggers(QAbstractItemView::AllEditTriggers);
+    tree.resize(420, 80);
+    tree.show();
+    QTRY_VERIFY(tree.isVisible());
+
+    const QModelIndex index = tree.model()->index(0, 1);
+    static_cast<QAbstractItemView &>(tree).openPersistentEditor(index);
+    QTRY_VERIFY_WITH_TIMEOUT(tree.isPersistentEditorOpen(index), 1000);
+    QLineEdit *editor = tree.viewport()
+                                ->findChildren<QLineEdit *>(QString{}, Qt::FindDirectChildrenOnly)
+                                .constFirst();
+    QVERIFY(editor->isVisible());
+    QVERIFY(editor->property("_winui_itemview_editor").toBool());
+    QVERIFY(editor->geometry().intersects(tree.visualRect(index)));
+    QCOMPARE(editor->geometry().right(), tree.visualRect(index).right());
+
+    QStyleOptionViewItem option;
+    option.initFrom(tree.viewport());
+    option.widget = tree.viewport();
+    option.rect = tree.visualRect(index);
+    option.index = index;
+    option.text = QStringLiteral("[0,0,480x180]");
+    option.features = QStyleOptionViewItem::HasDisplay;
+    option.state = QStyle::State_Enabled | QStyle::State_Selected;
+
+    const auto render = [&](const QStyleOptionViewItem &source) {
+        QImage image(source.rect.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(tree.palette().color(QPalette::Base));
+        QPainter painter(&image);
+        tree.style()->drawControl(QStyle::CE_ItemViewItem, &source, &painter, tree.viewport());
+        return image;
+    };
+
+    const QImage editing = render(option);
+    auto withoutDisplay = option;
+    withoutDisplay.features &= ~QStyleOptionViewItem::HasDisplay;
+    QCOMPARE(editing, render(withoutDisplay));
 }
 
 void WinUI3ViewsTest::richEditBoxContract()
