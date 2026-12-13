@@ -76,22 +76,18 @@ void paintTitleButton(QPainter *painter, const QRect &slot, Icon glyph, TitleBut
 
 // Rounded-top clip/outline path for the header band: the frame's top
 // corners follow ControlRadius, the bottom edge stays square (it is the
-// divider against the content, drawn separately). Corners are quadratic
-// beziers with the corner point as control — arcTo's angle convention
-// produced a diagonal top edge in live Designer paints.
+// divider against the content, drawn separately). Built as the union of
+// the full rounded rect with the square-bottomed lower half — arcTo's
+// sweep convention produced diagonal/long-way corners in live paints.
 QPainterPath roundedTopPath(const QRect &rect)
 {
     const QRectF r(rect);
     const qreal radius = ControlRadius;
     QPainterPath path;
-    path.moveTo(r.left(), r.bottom());
-    path.lineTo(r.left(), r.top() + radius);
-    path.quadTo(r.left(), r.top(), r.left() + radius, r.top());
-    path.lineTo(r.right() - radius, r.top());
-    path.quadTo(r.right(), r.top(), r.right(), r.top() + radius);
-    path.lineTo(r.right(), r.bottom());
-    path.closeSubpath();
-    return path;
+    path.addRoundedRect(r, radius, radius);
+    QPainterPath bottom;
+    bottom.addRect(QRectF(r.left(), r.top() + radius, r.width(), r.height() - radius));
+    return path.united(bottom);
 }
 
 } // namespace
