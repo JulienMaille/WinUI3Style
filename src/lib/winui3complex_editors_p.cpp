@@ -38,11 +38,8 @@ bool drawEditorComplexControl(const Style *style, QStyle::ComplexControl control
             // previous contract.
             const bool erased = eraseForBackdropWithCardRefill(painter, widget, combo->rect,
                                                                cardRefillToneFor(widget, true));
-            if (!erased && widget && widget->parentWidget()
-                && widget->parentWidget()->property(Style::SurfaceProperty).isValid()) {
-                painter->fillRect(combo->rect,
-                                  widget->parentWidget()->palette().color(QPalette::Window));
-            }
+            if (!erased && insideItemViewViewport(widget))
+                eraseEditorRect(painter, widget, combo->rect, combo->palette);
             const bool enabled = combo->state & QStyle::State_Enabled;
             const bool hovered = combo->state & QStyle::State_MouseOver;
             const bool pressed = combo->state & (QStyle::State_Sunken | QStyle::State_On);
@@ -103,8 +100,10 @@ bool drawEditorComplexControl(const Style *style, QStyle::ComplexControl control
         if (const auto *spin = qstyleoption_cast<const QStyleOptionSpinBox *>(option)) {
             // Same card-aware erase as CC_ComboBox: a spin box inside an opaque
             // card must not Source-clear its veil to bare material.
-            eraseForBackdropWithCardRefill(painter, widget, spin->rect,
-                                           cardRefillToneFor(widget, true));
+            if (!eraseForBackdropWithCardRefill(painter, widget, spin->rect,
+                                                cardRefillToneFor(widget, true))
+                && insideItemViewViewport(widget))
+                eraseEditorRect(painter, widget, spin->rect, spin->palette);
             const bool enabled = spin->state & QStyle::State_Enabled;
             const bool focused = spin->state & QStyle::State_HasFocus;
             const bool verticalButtons = verticalSpinButtons(widget);

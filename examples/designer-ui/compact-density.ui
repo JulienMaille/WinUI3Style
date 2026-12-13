@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>CompactDensityExample</class>
+ <widget class="QWidget" name="CompactDensityExample">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>320</width>
+    <height>160</height>
+   </rect>
+  </property>
+  <property name="winuiDensity" stdset="0">
+   <string>compact</string>
+  </property>
+  <property name="windowTitle">
+   <string>Compact density example</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QSpinBox" name="compactSpinBox">
+     <property name="value">
+      <number>42</number>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPushButton" name="compactButton">
+     <property name="text">
+      <string>Button</string>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

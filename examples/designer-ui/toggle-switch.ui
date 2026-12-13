@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>ToggleSwitchExample</class>
+ <widget class="QWidget" name="ToggleSwitchExample">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>320</width>
+    <height>120</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>ToggleSwitch example</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QCheckBox" name="notificationsToggle">
+     <property name="winuiToggleSwitch" stdset="0">
+      <bool>true</bool>
+     </property>
+     <property name="winuiOnText" stdset="0">
+      <string>On</string>
+     </property>
+     <property name="winuiOffText" stdset="0">
+      <string>Off</string>
+     </property>
+     <property name="checked">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

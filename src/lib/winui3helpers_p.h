@@ -15,6 +15,7 @@
 #include <winui3style/winui3style.h>
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAbstractScrollArea>
 #include <QAbstractSpinBox>
 #include <QCalendarWidget>
@@ -332,6 +333,57 @@ inline QColor cardRefillToneFor(const QWidget *widget, bool onBackdrop)
             return cardRefillTone(tabs->palette(), onBackdrop);
     }
     return cardRefillTone(widget->palette(), onBackdrop);
+}
+
+// True when the widget is a delegate editor hosted by an item-view
+// viewport (Designer property-editor value column, table editors): its
+// translucent fill would otherwise composite over the stale cell glyphs
+// painted underneath it in the same frame.
+inline bool insideItemViewViewport(const QWidget *widget)
+{
+    if (!widget)
+        return false;
+    for (const QWidget *ancestor = widget->parentWidget(); ancestor;
+         ancestor = ancestor->parentWidget()) {
+        if (const auto *view = qobject_cast<const QAbstractItemView *>(ancestor->parentWidget());
+            view && view->viewport() == ancestor)
+            return true;
+    }
+    return false;
+}
+
+// Surface a delegate editor sits on, for Source-erasing its rect before the
+// translucent editor fill: without the erase, stale cell glyphs ghost
+// through the fill between frames. Cards rebuild their veil; item-view
+// cells sit on the Base-over-Window composite.
+inline QColor editorBackingColor(const QWidget *widget, const QPalette &palette)
+{
+    QColor window = palette.color(QPalette::Window);
+    window.setAlpha(255);
+    if (insideOpaqueCard(widget)) {
+        const QColor tone = cardRefillToneFor(widget, false);
+        QColor composed = mix(window, tone, tone.alphaF());
+        composed.setAlpha(255);
+        return composed;
+    }
+    const QColor base = palette.color(QPalette::Base);
+    QColor composed = mix(window, base, base.alphaF());
+    composed.setAlpha(255);
+    return composed;
+}
+
+inline void eraseEditorRect(QPainter *painter, const QWidget *widget, const QRect &rect,
+                            const QPalette &palette)
+{
+    // Clip to the editor's rounded surface: corners keep whatever surface
+    // the parent painted there (transparent in widget grabs).
+    QPainterPath clip;
+    clip.addRoundedRect(QRectF(rect), ControlRadius, ControlRadius);
+    painter->save();
+    painter->setClipPath(clip, Qt::IntersectClip);
+    painter->setCompositionMode(QPainter::CompositionMode_Source);
+    painter->fillRect(rect, editorBackingColor(widget, palette));
+    painter->restore();
 }
 
 // True for the viewport of a scroll area inside an opaque card
