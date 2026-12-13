@@ -82,6 +82,8 @@ public:
 void WinUI3DockTitlesTest::dockTitleButtonsStayFlatAndInset()
 {
     const auto verifyDockTitleButtons = [](WinUI3::DensityMode mode) {
+        const int slot = 20;
+        const int iconExtent = 10;
         QMainWindow host;
         DockTitleProbe dock(QStringLiteral("Inspector"), &host);
         dock.setWidget(new QLabel(QStringLiteral("Dock content")));
@@ -112,8 +114,11 @@ void WinUI3DockTitlesTest::dockTitleButtonsStayFlatAndInset()
                 style->subElementRect(QStyle::SE_DockWidgetFloatButton, &option, &dock);
         QVERIFY(!closeRect.isNull());
         QVERIFY(!floatRect.isNull());
-        QCOMPARE(titleArea.right() - closeRect.right(), 8);
-        QCOMPARE(titleArea.right() - floatRect.right(), 8 + closeRect.width() + 1);
+        // The command is pulled out by its glyph padding so the close mark's
+        // outer ink edge lands on the same 8 px content inset as the caption.
+        QCOMPARE(titleArea.right() - closeRect.right(), 3);
+        QCOMPARE(closeRect.right() - (closeRect.width() - iconExtent) / 2, titleArea.right() - 8);
+        QCOMPARE(titleArea.right() - floatRect.right(), 3 + closeRect.width() + 1);
         QVERIFY2(floatRect.right() < closeRect.left(),
                  qPrintable(QStringLiteral("float right=%1 close left=%2")
                                     .arg(floatRect.right())
@@ -127,7 +132,9 @@ void WinUI3DockTitlesTest::dockTitleButtonsStayFlatAndInset()
         const QRect mirroredClose =
                 style->subElementRect(QStyle::SE_DockWidgetCloseButton, &mirrored, &dock);
         QVERIFY(!mirroredClose.isNull());
-        QCOMPARE(mirroredClose.left() - titleArea.left(), 8);
+        QCOMPARE(mirroredClose.left() - titleArea.left(), 3);
+        QCOMPARE(mirroredClose.left() + (mirroredClose.width() - iconExtent) / 2,
+                 titleArea.left() + 8);
         QCOMPARE(mirroredClose.width(), closeRect.width());
         QCOMPARE(mirroredClose.y(), closeRect.y());
 
@@ -150,8 +157,10 @@ void WinUI3DockTitlesTest::dockTitleButtonsStayFlatAndInset()
         }
         QVERIFY2(closeButton, "qt dock title close button not found");
         QVERIFY2(floatButton, "qt dock title float button not found");
-        QCOMPARE(style->pixelMetric(QStyle::PM_SmallIconSize, nullptr, closeButton), 12);
-        QCOMPARE(style->pixelMetric(QStyle::PM_SmallIconSize, nullptr, floatButton), 12);
+        QCOMPARE(style->pixelMetric(QStyle::PM_SmallIconSize, nullptr, closeButton), iconExtent);
+        QCOMPARE(style->pixelMetric(QStyle::PM_SmallIconSize, nullptr, floatButton), iconExtent);
+        QCOMPARE(closeRect.size(), QSize(slot, slot));
+        QCOMPARE(floatRect.size(), QSize(slot, slot));
         QCOMPARE(closeButton->sizeHint(), closeRect.size());
         QCOMPARE(floatButton->sizeHint(), floatRect.size());
         QVERIFY(WinUI3::isFluentIcon(
@@ -174,10 +183,14 @@ void WinUI3DockTitlesTest::dockTitleButtonsStayFlatAndInset()
             const QColor ink = WinUI3::Private::tokens(dock.palette()).textPrimary;
             for (const auto &entry : { qMakePair(QStyle::SP_TitleBarNormalButton, floatRect),
                                        qMakePair(QStyle::SP_TitleBarCloseButton, closeRect) }) {
-                const QPixmap glyph = WinUI3::iconPixmap(
-                        style->standardIcon(entry.first, &option, &dock), QSize(12, 12), dpr, ink);
-                QCOMPARE(WinUI3::Private::deviceIndependentSize(glyph), QSizeF(12, 12));
-                painter.drawPixmap(QRectF(entry.second).center() - QPointF(6, 6), glyph);
+                const QPixmap glyph =
+                        WinUI3::iconPixmap(style->standardIcon(entry.first, &option, &dock),
+                                           QSize(iconExtent, iconExtent), dpr, ink);
+                QCOMPARE(WinUI3::Private::deviceIndependentSize(glyph),
+                         QSizeF(iconExtent, iconExtent));
+                painter.drawPixmap(QRectF(entry.second).center()
+                                           - QPointF(iconExtent / 2.0, iconExtent / 2.0),
+                                   glyph);
             }
         }
         QCOMPARE(floatInk, inkPixels(expected, floatRect, dpr, cardFill));
@@ -212,6 +225,8 @@ void WinUI3DockTitlesTest::dockTitleComposition()
     QFETCH(bool, vertical);
     QFETCH(bool, rtl);
     QFETCH(bool, dark);
+    const int slot = 20;
+    const int iconExtent = 10;
     auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
     QVERIFY(style);
     style->setThemeMode(dark ? WinUI3::ThemeMode::Dark : WinUI3::ThemeMode::Light);
@@ -247,8 +262,8 @@ void WinUI3DockTitlesTest::dockTitleComposition()
                  style->subElementRect(QStyle::SE_DockWidgetCloseButton, &option, &dock));
         QCOMPARE(floating->geometry(),
                  style->subElementRect(QStyle::SE_DockWidgetFloatButton, &option, &dock));
-        QCOMPARE(close->size(), QSize(20, 20));
-        QCOMPARE(close->iconSize(), QSize(12, 12));
+        QCOMPARE(close->size(), QSize(slot, slot));
+        QCOMPARE(close->iconSize(), QSize(iconExtent, iconExtent));
         QCOMPARE(WinUI3::Style::controlRole(close), WinUI3::ControlRole::Subtle);
     };
     verifyGeometry();
@@ -268,7 +283,7 @@ void WinUI3DockTitlesTest::dockTitleComposition()
     setFrame(close, WinUI3::Private::hoverProperty, 0.0);
     setFrame(close, WinUI3::Private::pressProperty, 0.0);
     const QPoint sample =
-            close->mapTo(title, QPoint(3, close->height() / 2)) * title->devicePixelRatioF();
+            close->mapTo(title, QPoint(1, close->height() / 2)) * title->devicePixelRatioF();
     QCOMPARE(title->grab().toImage().pixelColor(sample), titlePixel(Qt::transparent));
     QEvent enter(QEvent::Enter);
     QCoreApplication::sendEvent(close, &enter);
@@ -277,7 +292,7 @@ void WinUI3DockTitlesTest::dockTitleComposition()
     QCOMPARE(title->grab().toImage().pixelColor(sample), titlePixel(t.subtleHover));
     QTest::mousePress(close, Qt::LeftButton);
     QVERIFY(close->isDown());
-    QCOMPARE(close->size(), QSize(20, 20));
+    QCOMPARE(close->size(), QSize(slot, slot));
     QCOMPARE(title->grab().toImage().pixelColor(sample), titlePixel(t.subtlePressed));
     QTest::mouseRelease(close, Qt::LeftButton, Qt::NoModifier, QPoint(-2, -2));
     dock.setEnabled(false);
@@ -517,6 +532,8 @@ void WinUI3DockTitlesTest::dockTitleButtonBackdrop()
     QFETCH(bool, vertical);
     QFETCH(bool, rtl);
     QFETCH(bool, dark);
+    const int slot = 20;
+    const int iconExtent = 10;
     auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
     QVERIFY(style);
     style->setThemeMode(dark ? WinUI3::ThemeMode::Dark : WinUI3::ThemeMode::Light);
@@ -553,7 +570,7 @@ void WinUI3DockTitlesTest::dockTitleButtonBackdrop()
                 option.state |= QStyle::State_Sunken;
             setFrame(button, WinUI3::Private::hoverProperty, state == 1 ? 1.0 : 0.0);
             setFrame(button, WinUI3::Private::pressProperty, state == 2 ? 1.0 : 0.0);
-            QCOMPARE(button->size(), QSize(20, 20));
+            QCOMPARE(button->size(), QSize(slot, slot));
             QCOMPARE(WinUI3::Style::controlRole(button), WinUI3::ControlRole::Subtle);
             QImage expected(button->size(), QImage::Format_ARGB32_Premultiplied);
             expected.fill(surface);
@@ -577,7 +594,7 @@ void WinUI3DockTitlesTest::dockTitleButtonBackdrop()
                 QPainter painter(&frame);
                 style->drawPrimitive(QStyle::PE_PanelButtonTool, &option, &painter, button);
             }
-            QCOMPARE(button->iconSize(), QSize(12, 12));
+            QCOMPARE(button->iconSize(), QSize(iconExtent, iconExtent));
             QCOMPARE(frame, first); // No accumulation or command-shaped alpha holes.
         }
     }

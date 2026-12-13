@@ -34,6 +34,7 @@
 #include <QCompleter>
 #include <QLCDNumber>
 #include <QListView>
+#include <QMdiSubWindow>
 #include <QPainter>
 #include <QPainterPath>
 #include <QProgressBar>
@@ -1445,6 +1446,22 @@ bool drawViewPrimitive(const Style *, QStyle::PrimitiveElement element, const QS
         return true;
     }
 
+    if (element == QStyle::PE_FrameWindow) {
+        // Owned only for QMdiSubWindow (partial element, see coveredPrimitive
+        // notes): card surface + outline around the whole subwindow. Qt clips
+        // the header band out of this call in the normal path (the header
+        // paints its top outline itself); the fill only reaches the frame
+        // margins and the maximized-without-title-bar case.
+        if (!qobject_cast<const QMdiSubWindow *>(widget))
+            return false;
+        const Tokens t = tokens(option->palette);
+        const bool onBackdrop = paintsDirectlyOnBackdrop(widget);
+        eraseForBackdrop(painter, widget, option->rect, MdiFrameRadius);
+        roundedRect(painter, QRectF(option->rect), veiledCard(t.surface, onBackdrop), t.cardStroke,
+                    MdiFrameRadius);
+        return true;
+    }
+
     if (element == QStyle::PE_FrameDockWidget) {
         const Tokens t = tokens(option->palette);
         painter->save();
@@ -1475,7 +1492,7 @@ bool drawViewPrimitive(const Style *, QStyle::PrimitiveElement element, const QS
 // decoration for list/tree/table rows. Split out of drawViewControl.
 static bool drawItemViewItemControl(const Style *style, const QStyleOption *option,
                                     QPainter *painter, const QWidget *widget,
-                                    const TableEditorOverlap &tableEditorOverlap)
+                                    const ItemViewEditorOverlap &itemViewEditorOverlap)
 {
     if (const auto *source = qstyleoption_cast<const QStyleOptionViewItem *>(option)) {
         const bool calendar = calendarPopupView(widget);
@@ -1537,9 +1554,13 @@ static bool drawItemViewItemControl(const Style *style, const QStyleOption *opti
                             source->state & QStyle::State_Selected ? QIcon::On : QIcon::Off);
         }
 
-        const bool tableEditing = tableView && tableEditorOverlap
-                && tableEditorOverlap(tableView, source->index, source->rect);
-        if ((source->features & QStyleOptionViewItem::HasDisplay) && !tableEditing) {
+        // An editor over this cell paints the text itself (inset from the
+        // item text rect), so the delegate text must not show through it.
+        // Qt omits any editing state for persistent editors on non-editable
+        // cells (Qt Designer property editor), hence the tracked overlap.
+        const bool editing = view && itemViewEditorOverlap
+                && itemViewEditorOverlap(view, source->index, source->rect);
+        if ((source->features & QStyleOptionViewItem::HasDisplay) && !editing) {
             const bool hasLeadingContent = (source->features & QStyleOptionViewItem::HasDecoration)
                     || (source->features & QStyleOptionViewItem::HasCheckIndicator);
             // The leading 42px reservation must follow the reading
@@ -1614,7 +1635,7 @@ static bool drawItemViewItemControl(const Style *style, const QStyleOption *opti
 
 bool drawViewControl(const Style *style, QStyle::ControlElement element, const QStyleOption *option,
                      QPainter *painter, const QWidget *widget,
-                     const TableEditorOverlap &tableEditorOverlap)
+                     const ItemViewEditorOverlap &itemViewEditorOverlap)
 {
     if (element == QStyle::CE_RubberBand) {
         if (const auto *band = qstyleoption_cast<const QStyleOptionRubberBand *>(option)) {
@@ -1656,7 +1677,7 @@ bool drawViewControl(const Style *style, QStyle::ControlElement element, const Q
     }
 
     if (element == QStyle::CE_ItemViewItem)
-        return drawItemViewItemControl(style, option, painter, widget, tableEditorOverlap);
+        return drawItemViewItemControl(style, option, painter, widget, itemViewEditorOverlap);
 
     if (element == QStyle::CE_Splitter) {
         // Issue #272: there is no WinUI Splitter template (microsoft-ui-xaml
@@ -1697,6 +1718,8 @@ bool drawViewControl(const Style *style, QStyle::ControlElement element, const Q
             QFont font = widget ? widget->font() : QApplication::font();
             painter->setFont(winuiStrongFont(font));
             painter->setPen(dock->state & QStyle::State_Enabled ? t.textPrimary : t.textDisabled);
+            // 1 px up: font-line centering reads low in the title bar.
+            titleRect.translate(0, -1);
             painter->drawText(
                     titleRect,
                     QStyle::visualAlignment(dock->direction, Qt::AlignLeft | Qt::AlignVCenter),

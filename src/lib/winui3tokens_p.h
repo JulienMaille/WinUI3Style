@@ -150,8 +150,29 @@ constexpr int DockTitleHeight = 32;
 constexpr int CompactDockTitleHeight = 24;
 constexpr int DockTitleInset = 8;
 constexpr int DockTitleButtonExtent = 20;
-constexpr int DockTitleIconExtent = 12;
+constexpr int DockTitleIconExtent = 10;
 constexpr int DockTitleButtonGap = 1;
+// Pull the command out by its own glyph padding so the outermost ink edge
+// shares the title's 8 px content inset with the first glyph of the caption.
+constexpr int DockTitleButtonInset =
+        DockTitleInset - (DockTitleButtonExtent - DockTitleIconExtent) / 2;
+// QMdiSubWindow header (consistency extension from the pinned TitleBar
+// metrics, issue #275): SH_TitleBar_NoBorder is on (matching the default
+// Windows style), so the header paints to the subwindow edges at 32 Standard /
+// 24 Compact (dock-title rule for Compact) with no 4 px frame band.
+constexpr int MdiTitleHeight = 32;
+constexpr int MdiCompactTitleHeight = 24;
+constexpr int MdiTitleButtonExtent = 32;
+constexpr int MdiTitleIconExtent = 16;
+// Trailing caption-width slots (measured on the default Windows style):
+// 46 px buttons / 42 px close in Standard density, scaled to Compact.
+constexpr int MdiCaptionButtonWidth = 46;
+constexpr int MdiCompactCaptionButtonWidth = 34;
+constexpr int MdiCloseButtonWidth = 42;
+constexpr int MdiCompactCloseButtonWidth = 32;
+// QMdiSubWindow is a window frame, not a card: its outer corners follow the
+// Windows 11 window rounding (8 px), not ControlCornerRadius.
+constexpr qreal MdiFrameRadius = 8.0;
 constexpr int VeiledCardAlpha = 178;
 inline QColor veiledCard(const QColor &layer, bool onBackdrop)
 {
@@ -245,6 +266,11 @@ struct Tokens
     QColor dialogCommandFill;
     QColor dialogScrim;
     QColor danger;
+    // Windows caption-button reds for the MDI header close button (issue
+    // #275): derived from the pinned danger token exactly as the Destructive
+    // button role derives its hover/pressed states.
+    QColor captionCloseHover;
+    QColor captionClosePressed;
 };
 
 inline QColor mix(const QColor &a, const QColor &b, qreal amount)
@@ -430,6 +456,8 @@ inline Tokens buildTokens(const QPalette &palette)
     t.dialogCommandFill = dialogCommandFillColor(t.dark);
     t.dialogScrim = dialogScrimColor();
     t.danger = QColor(196, 43, 28);
+    t.captionCloseHover = t.danger.lighter(112);
+    t.captionClosePressed = t.danger.darker(112);
     return t;
 }
 

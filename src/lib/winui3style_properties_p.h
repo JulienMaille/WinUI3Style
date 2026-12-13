@@ -18,7 +18,7 @@ inline constexpr auto checkProperty = "_winui_check_progress";
 // PartiallyChecked and Checked restarts the reveal instead of swapping
 // the dash and the accept tick at a standing progress of 1.0.
 inline constexpr auto checkGlyphProperty = "_winui_check_glyph";
-inline constexpr auto tableEditorProperty = "_winui_table_editor";
+inline constexpr auto itemViewEditorProperty = "_winui_itemview_editor";
 inline constexpr auto togglePositionProperty = "_winui_toggle_position";
 inline constexpr auto toggleDraggingProperty = "_winui_toggle_dragging";
 inline constexpr auto scrollBarInsideProperty = "_winui_scrollbar_inside";

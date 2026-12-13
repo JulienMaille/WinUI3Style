@@ -32,8 +32,8 @@ set(winui3style_sources
     winui3appearancewatcher_p.h
     winui3appearancewatcher_p.cpp
     winui3style_properties_p.h
-    winui3tableeditors_p.h
-    winui3tableeditors_p.cpp
+    winui3itemvieweditors_p.h
+    winui3itemvieweditors_p.cpp
     winui3frameproperties_p.h
     winui3frameproperties_p.cpp
     winui3helpers_p.h
@@ -55,6 +55,8 @@ set(winui3style_sources
     winui3complex_rangecontrols_p.cpp
     winui3complex_toolgroup_p.h
     winui3complex_toolgroup_p.cpp
+    winui3complex_mdi_p.h
+    winui3complex_mdi_p.cpp
     winui3viewrenderers_p.h
     winui3viewrenderers_p.cpp
     winui3tokens_p.h

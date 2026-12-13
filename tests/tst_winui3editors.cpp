@@ -12,7 +12,7 @@
 #include "../src/lib/winui3frameproperties_p.h"
 #include "../src/lib/winui3density_p.h"
 #include "../src/lib/winui3helpers_p.h"
-#include "../src/lib/winui3tableeditors_p.h"
+#include "../src/lib/winui3itemvieweditors_p.h"
 #include "../src/lib/winui3tokens_p.h"
 
 #include <QLabel>
@@ -117,7 +117,7 @@ private slots:
     void verticalNumberBoxContract();
     void spinBoxFocusUnderlinePixelContract();
     void framelessSpinAndLineEditsContract();
-    void tableEditorTrackerLifetimeContract();
+    void itemViewEditorTrackerLifetimeContract();
 };
 
 void WinUI3EditorsTest::initTestCase()
@@ -1110,9 +1110,9 @@ void WinUI3EditorsTest::framelessSpinAndLineEditsContract()
              panelFramed.pixelColor(edit.rect().center()));
 }
 
-void WinUI3EditorsTest::tableEditorTrackerLifetimeContract()
+void WinUI3EditorsTest::itemViewEditorTrackerLifetimeContract()
 {
-    // Defect protocol (METHODOLOGY §6): TableEditorTracker installed its
+    // Defect protocol (METHODOLOGY §6): ItemViewEditorTracker installed its
     // model/table/editor cleanup connections (and the index-retry
     // singleShot) on an external context while capturing raw `this`. The
     // tracker was not a QObject, so destroying it while tables, models, or
@@ -1127,8 +1127,8 @@ void WinUI3EditorsTest::tableEditorTrackerLifetimeContract()
     table.show();
     QVERIFY(QTest::qWaitForWindowExposed(&table));
 
-    QPointer<WinUI3::Private::TableEditorTracker> tracker =
-            new WinUI3::Private::TableEditorTracker(&context);
+    QPointer<WinUI3::Private::ItemViewEditorTracker> tracker =
+            new WinUI3::Private::ItemViewEditorTracker(&context);
     QLineEdit editor;
     editor.setParent(table.viewport());
     const QRect cellRect = table.visualRect(model.index(0, 0));
