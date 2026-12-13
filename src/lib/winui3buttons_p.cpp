@@ -617,7 +617,8 @@ static bool drawCheckRadioControl(const Style *style, QStyle::ControlElement ele
                 QStyle::visualAlignment(button->direction, Qt::AlignLeft | Qt::AlignVCenter)
                         | Qt::TextShowMnemonic,
                 widget ? widget->font() : QApplication::font(),
-                enabled ? t.textPrimary : t.textDisabled, button->text);
+                enabled ? t.textPrimary : t.textDisabled, button->text,
+                widget ? widget->style() : nullptr);
         painter->save();
         if ((button->state & QStyle::State_HasFocus) && keyboardFocusVisible(widget)) {
             paintFocusRing(painter, QRectF(button->rect), t.focusOuter, t.focusInner, 1, 3, 5, 3);
@@ -694,7 +695,8 @@ static bool drawToggleSwitchControl(const Style *, const QStyleOption *option, Q
                     check->direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft;
             paintGrayscaleText(painter, labelRect,
                                horizontal | Qt::AlignVCenter | Qt::TextShowMnemonic, labelFont,
-                               enabled ? t.textPrimary : t.textDisabled, label);
+                               enabled ? t.textPrimary : t.textDisabled, label,
+                               widget ? widget->style() : nullptr);
         }
         if (keyboardFocusVisible(widget))
             paintFocusRing(painter, track, t.focusOuter, t.focusInner, -3, -1, 12, 11);
@@ -812,7 +814,7 @@ static bool drawPushButtonLabelControl(const Style *style, const QStyleOption *o
                                              content.top(), textWidth, content.height()));
             paintGrayscaleText(painter, textRect, Qt::AlignCenter | Qt::TextShowMnemonic,
                                widget ? widget->font() : QApplication::font(), textColor,
-                               button->text);
+                               button->text, widget ? widget->style() : nullptr);
         }
         return true;
     }
@@ -900,7 +902,8 @@ static bool drawToolButtonLabelControl(const Style *style, const QStyleOption *o
                             enabled ? QIcon::Normal : QIcon::Disabled, QIcon::Off);
         } else if (buttonStyle == Qt::ToolButtonTextOnly || !hasIcon) {
             paintGrayscaleText(painter, content.toRect(), Qt::AlignCenter | Qt::TextShowMnemonic,
-                               tool->font, textColor, tool->text);
+                               tool->font, textColor, tool->text,
+                               widget ? widget->style() : nullptr);
         } else if (buttonStyle == Qt::ToolButtonTextBesideIcon && textWidth > 0) {
             const qreal total = iconSize.width() + 6.0 + textWidth;
             const qreal logicalStart =
@@ -921,7 +924,8 @@ static bool drawToolButtonLabelControl(const Style *style, const QStyleOption *o
                                                 QRectF(logicalStart + iconSize.width() + 6.0,
                                                        content.top(), textWidth, content.height()));
             paintGrayscaleText(painter, textRect.toRect(), Qt::AlignCenter | Qt::TextShowMnemonic,
-                               tool->font, textColor, tool->text);
+                               tool->font, textColor, tool->text,
+                               widget ? widget->style() : nullptr);
         } else if (buttonStyle == Qt::ToolButtonTextUnderIcon && textWidth > 0) {
             // The icon and label form one stacked group. Pinning the icon to
             // content.top() left a tall button with a tiny top inset and all
@@ -941,7 +945,7 @@ static bool drawToolButtonLabelControl(const Style *style, const QStyleOption *o
                                       textHeight)
                                        .toRect(),
                                Qt::AlignCenter | Qt::TextShowMnemonic, tool->font, textColor,
-                               tool->text);
+                               tool->text, widget ? widget->style() : nullptr);
         } else if (hasIcon) {
             QRectF iconRect(content.center().x() - iconSize.width() / 2.0,
                             content.center().y() - iconSize.height() / 2.0, iconSize.width(),

@@ -9,6 +9,8 @@
 #include <QMetaObject>
 #include <QVariant>
 
+#include <list>
+
 class QObject;
 
 namespace WinUI3::Private {
@@ -63,6 +65,10 @@ private:
         QHash<QByteArray, QVariant> values;
         QList<QByteArray> insertionOrder;
         QMetaObject::Connection destroyedConnection;
+        // Position in m_objectInsertionOrder for O(1) recency refresh:
+        // access splices the entry to the back, so eviction drops the
+        // least-recently-used object instead of the oldest-inserted one.
+        std::list<QObject *>::iterator orderIt;
     };
 
     FramePropertyRegistry() = default;
@@ -82,7 +88,8 @@ private:
     static constexpr qsizetype MaxPropertiesPerObject = 64;
 
     QHash<QObject *, ObjectState> m_objects;
-    QList<QObject *> m_objectInsertionOrder;
+    // Mutable: const value() reads refresh recency (see ensureObject()).
+    mutable std::list<QObject *> m_objectInsertionOrder;
 };
 
 inline FramePropertyRegistry &framePropertyRegistry()

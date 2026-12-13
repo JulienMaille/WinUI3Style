@@ -142,6 +142,20 @@ public:
             QStyledItemDelegate::destroyEditor(editor, index);
     }
 
+    bool editorEvent(QEvent *event, QAbstractItemModel *model, const QStyleOptionViewItem &option,
+                     const QModelIndex &index) override
+    {
+        return m_original ? m_original->editorEvent(event, model, option, index)
+                          : QStyledItemDelegate::editorEvent(event, model, option, index);
+    }
+
+    bool helpEvent(QHelpEvent *event, QAbstractItemView *view, const QStyleOptionViewItem &option,
+                   const QModelIndex &index) override
+    {
+        return m_original ? m_original->helpEvent(event, view, option, index)
+                          : QStyledItemDelegate::helpEvent(event, view, option, index);
+    }
+
     void shutdown(bool clearViewport = true)
     {
         if (m_shutdown)

@@ -422,6 +422,14 @@ void StyleInteractionController::cancelComboPress(QComboBox *combo, bool release
     m_callbacks.releaseComboChevron(combo);
 }
 
+void StyleInteractionController::forgetComboPress(QComboBox *combo)
+{
+    // Style::unpolish path: the event filter is about to be removed, so no
+    // Leave/FocusOut/Hide will reach cancelComboPress before destruction
+    // and the raw press-state entry would be stranded.
+    cancelComboPress(combo, false);
+}
+
 bool StyleInteractionController::handleEnter(QWidget *widget)
 {
     if (auto *bar = qobject_cast<QToolBar *>(widget))
@@ -511,11 +519,16 @@ void StyleInteractionController::setSettingsCardExpanded(QWidget *card, bool exp
         return;
     // The target state is the source of truth: a click during the opposite
     // animation reverses from the live height instead of restarting at 0/1.
+    const QPointer<QWidget> guardedHost(host);
+    const QPointer<QWidget> guardedCard(card);
     m_settingsCardStateWrites.insert(card);
     card->setProperty(Style::SettingsCardExpandedProperty, expand);
     m_settingsCardStateWrites.remove(card);
-    const QPointer<QWidget> guardedHost(host);
-    const QPointer<QWidget> guardedCard(card);
+    // The property dispatch above is synchronous: another filter may have
+    // deleted the card or its host during it. Bail out before touching
+    // either (the guards already serve the async callbacks below).
+    if (!guardedCard || !guardedHost)
+        return;
     const qreal current = progress(card, settingsCardExpansionProgressProperty);
     const int contentHeight = qMax(0, host->sizeHint().height());
     stopSettingsCardAnimation(card);
