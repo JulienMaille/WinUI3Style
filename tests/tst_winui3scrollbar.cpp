@@ -38,6 +38,7 @@ private slots:
     void scrollBarHorizontalAndReentry();
     void scrollAreaScrollBarIntegration();
     void scrollBarBackdropChainContract();
+    void scrollBarHoverTrackVeilsOverComposited();
 };
 
 void WinUI3ScrollBarTest::initTestCase()
@@ -413,6 +414,74 @@ void WinUI3ScrollBarTest::scrollBarBackdropChainContract()
     QVERIFY(!vertical->testAttribute(Qt::WA_StyledBackground));
     QVERIFY(!horizontal->testAttribute(Qt::WA_StyledBackground));
     style->setThemeMode(WinUI3::ThemeMode::Light);
+}
+
+void WinUI3ScrollBarTest::scrollBarHoverTrackVeilsOverComposited()
+{
+    // ScrollBar hover track veils t.layer over a live material. The Base
+    // role is pinned opaque (production roles are already translucent, so
+    // the 178 clamp would be identity) and the painted track must stay at
+    // or under VeiledCardAlpha — veiled, not the opaque layer. Both
+    // orientations at hover progress 1.0, sampled clear of thumb and
+    // arrow glyphs.
+    DisableAnimationsGuard animations;
+    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
+    QVERIFY(style);
+    QWidget window;
+    window.setProperty("_winui_backdrop", 1);
+    window.setProperty("_winui_backdrop_effective", 2); // Composited
+    const auto checkTrack = [&](Qt::Orientation orientation) {
+        QScrollBar bar(orientation, &window);
+        bar.setRange(0, 100);
+        bar.setPageStep(20);
+        bar.setValue(30);
+        bar.resize(orientation == Qt::Horizontal ? 300 : 12,
+                   orientation == Qt::Horizontal ? 12 : 300);
+        QVERIFY(WinUI3::Private::paintsDirectlyOnBackdrop(&bar));
+        setFrame(&bar, "_winui_hover_progress", 1.0);
+        QCOMPARE(frameReal(&bar, "_winui_hover_progress"), 1.0);
+        QStyleOptionSlider option;
+        option.initFrom(&bar);
+        option.orientation = bar.orientation();
+        option.minimum = bar.minimum();
+        option.maximum = bar.maximum();
+        option.sliderPosition = bar.sliderPosition();
+        option.sliderValue = bar.value();
+        option.pageStep = bar.pageStep();
+        option.upsideDown = false;
+        option.rect = bar.rect();
+        option.state |= QStyle::State_MouseOver;
+        // Opaque pin so the clamp bites (alternateRowVeils twin).
+        QPalette pinned = option.palette;
+        pinned.setColor(QPalette::Base, pinned.color(QPalette::Window));
+        option.palette = pinned;
+        const QColor expected =
+                WinUI3::Private::veiledCard(WinUI3::Private::tokens(option.palette).layer, true);
+        QCOMPARE(expected.alpha(), WinUI3::Private::VeiledCardAlpha);
+        const QRect thumb = style->subControlRect(QStyle::CC_ScrollBar, &option,
+                                                  QStyle::SC_ScrollBarSlider, &bar);
+        const QRect decrease = style->subControlRect(QStyle::CC_ScrollBar, &option,
+                                                     QStyle::SC_ScrollBarSubLine, &bar);
+        QVERIFY(thumb.isValid());
+        QVERIFY(decrease.isValid());
+        const QPoint sample = orientation == Qt::Horizontal
+                ? QPoint(decrease.right() + 4, bar.height() / 2)
+                : QPoint(bar.width() / 2, decrease.bottom() + 4);
+        QVERIFY(option.rect.contains(sample));
+        QVERIFY(!thumb.contains(sample));
+        QImage frame(bar.size(), QImage::Format_ARGB32_Premultiplied);
+        frame.fill(Qt::red);
+        {
+            QPainter painter(&frame);
+            style->drawComplexControl(QStyle::CC_ScrollBar, &option, &painter, &bar);
+        }
+        const QColor track = frame.pixelColor(sample);
+        QVERIFY2(track.alpha() <= WinUI3::Private::VeiledCardAlpha,
+                 qPrintable(QStringLiteral("track alpha %1").arg(track.alpha())));
+        QVERIFY(colorDistance(track, expected) <= 4);
+    };
+    checkTrack(Qt::Horizontal);
+    checkTrack(Qt::Vertical);
 }
 
 QTEST_MAIN(WinUI3ScrollBarTest)
