@@ -876,8 +876,8 @@ bool drawChromeControl(const Style *style, QStyle::ControlElement element,
                     painter, content,
                     QStyle::visualAlignment(tab->direction, Qt::AlignLeft | Qt::AlignVCenter),
                     headerFont, headerText,
-                    QFontMetrics(headerFont)
-                            .elidedText(tab->text, Qt::ElideRight, content.width()));
+                    QFontMetrics(headerFont).elidedText(tab->text, Qt::ElideRight, content.width()),
+                    widget ? widget->style() : nullptr);
             return true;
         }
         return false;
