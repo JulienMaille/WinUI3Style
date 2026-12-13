@@ -12,6 +12,8 @@
 #     split test binaries cannot regrow into one giant file.
 # (e) Qt 5.12 namespace metadata: Q_NAMESPACE_EXPORT only exists from Qt 5.14;
 #     the public header must retain a guarded Q_NAMESPACE fallback.
+# (f) Source size ceilings: the large src/lib TUs may not grow past their
+#     ceiling (current size rounded up to an 8 KB multiple, plus 8 KB).
 
 if(NOT DEFINED SOURCE_DIR)
     message(FATAL_ERROR "SOURCE_DIR must be passed on the command line")
@@ -79,6 +81,27 @@ foreach(_file IN LISTS _test_sources)
         message(FATAL_ERROR
             "Test size ratchet: ${_file} is ${_size} bytes (> 60 KB); "
             "split by domain instead of growing one file")
+    endif()
+endforeach()
+
+# (f) Source size ceilings: flat name;size pairs (bytes), stepped two at a time.
+set(_src_size_ceilings
+    winui3style.cpp 172032
+    winui3viewrenderers_p.cpp 122880
+    winui3interactions_p.cpp 81920
+    winui3buttons_p.cpp 65536
+    winui3style_contracts_p.cpp 65536)
+list(LENGTH _src_size_ceilings _ceiling_count)
+math(EXPR _ceiling_last "${_ceiling_count} - 1")
+foreach(_i RANGE 0 ${_ceiling_last} 2)
+    list(GET _src_size_ceilings ${_i} _name)
+    math(EXPR _j "${_i} + 1")
+    list(GET _src_size_ceilings ${_j} _ceiling)
+    file(SIZE "${SOURCE_DIR}/src/lib/${_name}" _size)
+    if(_size GREATER _ceiling)
+        message(FATAL_ERROR
+            "Source size ceiling: ${_name} is ${_size} bytes (ceiling ${_ceiling}); "
+            "split the TU instead of growing it")
     endif()
 endforeach()
 
