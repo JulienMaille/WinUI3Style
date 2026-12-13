@@ -2,11 +2,11 @@
 
 A WinUI 3 `QStyle` for Qt Widgets (Qt 6.5+, with Qt 5.12 fallback), modeled after Windows App SDK 2.4. It styles stock Qt widgets without QSS stylesheet: painting, state animations, light/dark themes, system accent colors, Standard/Compact density, Fluent glyphs, and Windows Mica/Acrylic backdrops.
 
-[![Live 60 fps Light/Dark demo: stock Qt widgets driven by real mouse and keyboard input](docs/images/winui3style-widgets-live.webp)](docs/images/winui3style-widgets-live.mp4)
+[![Live 60 fps Light/Dark demo: stock Qt widgets driven by real mouse and keyboard input](https://github.com/JulienMaille/WinUI3Style/releases/download/v0.4/winui3style-widgets-live.webp)](https://github.com/JulienMaille/WinUI3Style/releases/download/v0.4/winui3style-widgets-live.mp4)
 
 Below the dark and light mode captured with Mica enabled:
-![WinUI3Style gallery, light theme](docs/images/hero-gallery-light.png)
-![WinUI3Style gallery, dark theme](docs/images/hero-gallery-dark.png)
+![WinUI3Style gallery, light theme](https://github.com/JulienMaille/WinUI3Style/releases/download/v0.4/hero-gallery-light.png)
+![WinUI3Style gallery, dark theme](https://github.com/JulienMaille/WinUI3Style/releases/download/v0.4/hero-gallery-dark.png)
 
 > **Work in progress** Control parity is tracked in [docs/coverage.md](docs/coverage.md); see [tools/poc/README.md](tools/poc/README.md) for the portable Windows x64 gallery package.
 
