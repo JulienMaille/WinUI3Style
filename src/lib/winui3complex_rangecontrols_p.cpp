@@ -209,16 +209,6 @@ bool drawRangeComplexControl(const Style *style, QStyle::ComplexControl control,
             // QAbstractSlider's paint path does not guarantee that a standalone
             // scrollbar's backing store was cleared. WinUI's transparent rest
             // state therefore has to be composited over the widget surface here.
-            QColor background = option->palette.color(QPalette::Window);
-            for (const QWidget *ancestor = widget ? widget->parentWidget() : nullptr; ancestor;
-                 ancestor = ancestor->parentWidget()) {
-                if (!qobject_cast<const QGroupBox *>(ancestor))
-                    continue;
-                QColor opaqueLayer = t.layer;
-                const qreal opacity = opaqueLayer.alphaF();
-                opaqueLayer.setAlpha(255);
-                background = mix(background, opaqueLayer, opacity);
-            }
             // Ghost scrollbar: a scrollbar painted straight onto a live
             // backdrop keeps its backing-store head across frames. Rebuild
             // from transparent first so the rest state never smears. WinUI
@@ -238,8 +228,22 @@ bool drawRangeComplexControl(const Style *style, QStyle::ComplexControl control,
             const bool onBackdrop = eraseForBackdropWithCardRefill(painter, widget, option->rect,
                                                                    veiledCard(t.layer, true));
             const bool enabled = option->state & QStyle::State_Enabled;
-            if (!onBackdrop)
+            if (!onBackdrop) {
+                // The fallback background is only consumed on this path;
+                // walk the group-box ancestors lazily instead of on every
+                // backdrop paint (the common case while scrolling).
+                QColor background = option->palette.color(QPalette::Window);
+                for (const QWidget *ancestor = widget ? widget->parentWidget() : nullptr; ancestor;
+                     ancestor = ancestor->parentWidget()) {
+                    if (!qobject_cast<const QGroupBox *>(ancestor))
+                        continue;
+                    QColor opaqueLayer = t.layer;
+                    const qreal opacity = opaqueLayer.alphaF();
+                    opaqueLayer.setAlpha(255);
+                    background = mix(background, opaqueLayer, opacity);
+                }
                 painter->fillRect(option->rect, background);
+            }
             // The WinUI ScrollBarThumb template fades the thumb to zero in its
             // Disabled state; arrows and track are suppressed with it.
             if (!enabled)
