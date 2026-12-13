@@ -147,19 +147,26 @@ close; and TabView creates no tab context menu (applications supply one). Qt's
 
 WinUI has no MDI host, so the `QMdiSubWindow` header is a consistency extension
 built from the pinned `TitleBar_themeresources.xaml` / `TitleBar.xaml` metrics
-of the same snapshot (`9f89c2da`): standard height 32 px (`TitleBarCompactHeight`;
-the pinned `DensityStyles/Compact.xaml` carries no TitleBar override). The
-project Compact density nevertheless follows the dock-title rule (32/24 editor
-minima): the MDI header is 24 px there, with slots shrinking to match. Icon max
-16×16 (`TitleBarIconMaxWidth/Height`), left padding 2, icon-to-title margin 16 (`TitleBarIconMargin`), title margin 8,
+of the same snapshot (`9f89c2da`) and verified against Qt's `windows11` style
+in Designer (2026-12-13): like `QWindows11Style`, `SH_TitleBar_NoBorder` is on
+so the header paints directly to the outer frame edges (32 px Standard / 24 px
+Compact, following the dock-title rule), with no 4 px border band; hosted
+`QMdiSubWindow`s drop Qt's square `autoFillBackground` so the 8 px rounded
+outer frame corners reveal the `QMdiArea` workspace cleanly without multi-layer
+artifacts or 1-bit mask stair-stepping, while the 4 px frame width
+(`PM_MdiSubWindowFrameWidth`) keeps opaque child widgets strictly inside the
+bottom 8 px arcs. Icon max
+16×16 (`TitleBarIconMaxWidth/Height`), leading inset 5 px (matching Windows 11), icon-to-title margin 16 (`TitleBarIconMargin`), title margin 8,
 deactivated opacity 0.5 with `TitleBarDeactivatedForegroundBrush` =
 `TextFillColorTertiaryBrush` (active foreground is `TextFillColorPrimaryBrush`).
-Header buttons in the template are full-height backplates with a 2 px margin
-and `ControlCornerRadius` 4, glyph 16 px, backgrounds transparent at rest,
-`SubtleFillColorSecondaryBrush` on pointer-over and `SubtleFillColorTertiaryBrush`
-on pressed (discrete setters, no timed transition). The MDI internal buttons
-(minimize/maximize-or-restore/shade/context-help) reuse that pattern at a 32 px
-square slot; the close button instead follows the Windows caption treatment
+Header buttons in the template are full-height backplates, glyph 16 px (close 14 px),
+backgrounds transparent at rest, `SubtleFillColorSecondaryBrush` on
+pointer-over and `SubtleFillColorTertiaryBrush` on pressed (discrete setters,
+no timed transition); the default Windows style measures them at caption
+width (46 px buttons / 42 px close in Standard, 34/32 in Compact), square-filled
+to the header height (with close clipped to the rounded top-right corner). The MDI
+internal buttons (minimize/maximize-or-restore/shade/context-help) reuse that
+pattern; the close button instead follows the Windows caption treatment
 the user selected for issue #275: solid red hover, darker red pressed, white
 ChromeClose glyph, derived from the style's pinned danger token family
 (`#C42B1C`, hover lightened / pressed darkened exactly as the Destructive

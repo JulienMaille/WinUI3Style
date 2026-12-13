@@ -1362,7 +1362,9 @@ bool drawViewPrimitive(const Style *style, QStyle::PrimitiveElement element,
         if (!qobject_cast<const QMdiSubWindow *>(widget))
             return false;
         const Tokens t = tokens(option->palette);
-        roundedRect(painter, QRectF(option->rect).adjusted(0, 0, -1, -1), t.surface, t.cardStroke,
+        const bool onBackdrop = paintsDirectlyOnBackdrop(widget);
+        eraseForBackdrop(painter, widget, option->rect, MdiFrameRadius);
+        roundedRect(painter, QRectF(option->rect), veiledCard(t.surface, onBackdrop), t.cardStroke,
                     MdiFrameRadius);
         return true;
     }

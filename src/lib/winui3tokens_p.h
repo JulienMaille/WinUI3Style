@@ -153,14 +153,19 @@ constexpr int DockTitleButtonExtent = 16;
 constexpr int DockTitleIconExtent = 10;
 constexpr int DockTitleButtonGap = 1;
 // QMdiSubWindow header (consistency extension from the pinned TitleBar
-// metrics, issue #275): 32 px header in both densities, 32 px button slots,
-// 16 px glyphs.
+// metrics, issue #275): SH_TitleBar_NoBorder is on (matching the default
+// Windows style), so the header paints to the subwindow edges at 32 Standard /
+// 24 Compact (dock-title rule for Compact) with no 4 px frame band.
 constexpr int MdiTitleHeight = 32;
-// Compact density follows the dock-title rule (editor minima 32/24): the
-// header drops to 24 px and the inset button slots shrink with it.
 constexpr int MdiCompactTitleHeight = 24;
 constexpr int MdiTitleButtonExtent = 32;
 constexpr int MdiTitleIconExtent = 16;
+// Trailing caption-width slots (measured on the default Windows style):
+// 46 px buttons / 42 px close in Standard density, scaled to Compact.
+constexpr int MdiCaptionButtonWidth = 46;
+constexpr int MdiCompactCaptionButtonWidth = 34;
+constexpr int MdiCloseButtonWidth = 42;
+constexpr int MdiCompactCloseButtonWidth = 32;
 // QMdiSubWindow is a window frame, not a card: its outer corners follow the
 // Windows 11 window rounding (8 px), not ControlCornerRadius.
 constexpr qreal MdiFrameRadius = 8.0;

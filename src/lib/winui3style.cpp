@@ -58,6 +58,7 @@
 #include <QHeaderView>
 #include <QGuiApplication>
 #include <QLinearGradient>
+#include <QMdiSubWindow>
 #include <QListView>
 #include <QLCDNumber>
 #include <QLabel>
@@ -2453,6 +2454,8 @@ void Style::polish(QWidget *widget)
         return;
     rememberPalette(widget);
     remember(widget, originalAutoFillProperty, widget->autoFillBackground());
+    if (qobject_cast<QMdiSubWindow *>(widget) && widget->parentWidget())
+        widget->setAutoFillBackground(false);
     remember(widget, originalHoverAttributeProperty, widget->testAttribute(Qt::WA_Hover));
     remember(widget, originalRoleProperty, widget->property(roleProperty));
     widget->setAttribute(Qt::WA_Hover, true);
@@ -3248,8 +3251,14 @@ bool Style::eventFilter(QObject *watched, QEvent *event)
         // A reparent can move a surface into or out of the live recipe while
         // the material is granted. Converge the subtree without waiting for
         // the next theme refresh (restore-first, so either direction lands).
-        if (auto *widget = qobject_cast<QWidget *>(watched))
+        if (auto *widget = qobject_cast<QWidget *>(watched)) {
+            if (qobject_cast<QMdiSubWindow *>(widget)) {
+                const bool hosted = widget->parentWidget() != nullptr;
+                widget->setAutoFillBackground(
+                        hosted ? false : widget->property(originalAutoFillProperty).toBool());
+            }
             Private::reconvergeSurfaceForBackdrop(widget);
+        }
     }
     if (event->type() == QEvent::DynamicPropertyChange) {
         auto *change = static_cast<QDynamicPropertyChangeEvent *>(event);

@@ -45,9 +45,9 @@ QColor titleGlyphColor(const Tokens &t, bool enabled, bool active, TitleButtonSt
     return t.textPrimary;
 }
 
-// One MDI header button: full-height slot, 16 px glyph centred. Subtle
-// buttons fill the slot inset by 2 px (the pinned TitleBar button margin)
-// at ControlRadius; the close button fills the whole slot flush with the
+// One MDI header button: full-height caption slot, glyph centred. Subtle
+// buttons fill the whole slot square (the default Windows style's measured
+// hover backplates); the close button fills its slot flush with the
 // Windows caption reds (issue #275).
 void paintTitleButton(QPainter *painter, const QRect &slot, Icon glyph, TitleButtonState state,
                       const Tokens &t, bool enabled, bool active, bool close)
@@ -58,15 +58,14 @@ void paintTitleButton(QPainter *painter, const QRect &slot, Icon glyph, TitleBut
         else if (state == TitleButtonState::Pressed)
             painter->fillRect(slot, t.captionClosePressed);
     } else if (state == TitleButtonState::Hover) {
-        roundedRect(painter, QRectF(slot), t.subtleHover, Qt::transparent, ControlRadius);
+        painter->fillRect(slot, t.subtleHover);
     } else if (state == TitleButtonState::Pressed) {
-        roundedRect(painter, QRectF(slot), t.subtlePressed, Qt::transparent, ControlRadius);
+        painter->fillRect(slot, t.subtlePressed);
     }
-    // ChromeClose fills its em box (~15 px ink at 16 px); the caption cross
-    // reads at ~11 px in the reference title bars, so it paints at 12 px
-    // while the other Chrome glyphs keep the 16 px box (their ink is
-    // naturally ~10 px).
-    const int glyphExtent = close ? 12 : MdiTitleIconExtent;
+    // ChromeClose fills its em box; the reference caption cross measures
+    // ~14 px of ink, so it paints at 14 px while the other Chrome glyphs
+    // keep the 16 px box (their ink is naturally ~10 px).
+    const int glyphExtent = close ? 14 : MdiTitleIconExtent;
     const QRect glyphRect(
             QPoint(slot.center().x() - glyphExtent / 2, slot.center().y() - glyphExtent / 2),
             QSize(glyphExtent, glyphExtent));
@@ -75,19 +74,21 @@ void paintTitleButton(QPainter *painter, const QRect &slot, Icon glyph, TitleBut
 }
 
 // Rounded-top clip/outline path for the header band: the frame's top
-// corners follow ControlRadius, the bottom edge stays square (it is the
-// divider against the content, drawn separately). Built as the union of
-// the full rounded rect with the square-bottomed lower half — arcTo's
-// sweep convention produced diagonal/long-way corners in live paints.
-QPainterPath roundedTopPath(const QRect &rect)
+// corners follow MdiFrameRadius, the bottom edge stays square (it meets
+// PE_FrameWindow seamlessly at the divider). Built as the union of the full
+// rounded rect with the square-bottomed lower half so the arcs are true
+// circular segments matching roundedRect().
+QPainterPath roundedTopPath(const QRectF &rect, qreal radius)
 {
-    const QRectF r(rect);
-    const qreal radius = MdiFrameRadius;
     QPainterPath path;
-    path.addRoundedRect(r, radius, radius);
-    QPainterPath bottom;
-    bottom.addRect(QRectF(r.left(), r.top() + radius, r.width(), r.height() - radius));
-    return path.united(bottom);
+    path.addRoundedRect(rect, radius, radius);
+    if (rect.height() > radius) {
+        QPainterPath bottom;
+        bottom.addRect(
+                QRectF(rect.left(), rect.top() + radius, rect.width(), rect.height() - radius));
+        return path.united(bottom);
+    }
+    return path;
 }
 
 } // namespace
@@ -102,26 +103,51 @@ bool drawMdiComplexControl(const Style *style, QStyle::ComplexControl control,
             return true;
         const bool enabled = titleBar->state & QStyle::State_Enabled;
         const bool active = titleBar->state & QStyle::State_Active;
-        eraseForBackdrop(painter, widget, titleBar->rect);
+        const bool allCornersRounded = (titleBar->titleBarState & Qt::WindowMinimized) != 0;
+        const QRectF bounds(titleBar->rect);
+        QPainterPath fillShape;
+        if (allCornersRounded)
+            fillShape.addRoundedRect(bounds, MdiFrameRadius, MdiFrameRadius);
+        else
+            fillShape = roundedTopPath(bounds, MdiFrameRadius);
+
+        const bool onBackdrop = paintsDirectlyOnBackdrop(widget);
+        if (onBackdrop) {
+            // Source-clear the exact header shape (top-only rounded normally,
+            // 4-corner rounded when minimized) intersected with any dirty clip
+            // so the bottom 8x8 wedges above the divider are cleared too.
+            painter->save();
+            painter->setClipPath(fillShape, Qt::IntersectClip);
+            painter->setCompositionMode(QPainter::CompositionMode_Source);
+            painter->fillRect(titleBar->rect, Qt::transparent);
+            painter->restore();
+        }
         painter->save();
-        painter->setClipPath(roundedTopPath(titleBar->rect), Qt::IntersectClip);
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setClipPath(fillShape, Qt::IntersectClip);
         // Veiled card fill over a live material, same recipe as the dock
         // title band (CE_DockWidgetTitle) — but read from the widget
         // palette: Qt's title-bar option palette deliberately maps Base to
         // Highlight (the classic saturated caption), which must not leak
-        // into the Fluent header fill.
-        painter->fillRect(titleBar->rect,
-                          cardRefillTone(widget ? widget->palette() : titleBar->palette,
-                                         paintsDirectlyOnBackdrop(widget)));
+        // into the Fluent header fill. Hosted QMdiSubWindows disable
+        // autoFillBackground so rounded top corners reveal the workspace, so
+        // in opaque mode prime the clipped shape with t.surface before
+        // compositing the translucent Base tone (otherwise Base blends with
+        // QMdiArea's grey workspace).
+        if (!onBackdrop)
+            painter->fillRect(titleBar->rect, t.surface);
+        painter->fillRect(
+                titleBar->rect,
+                cardRefillTone(widget ? widget->palette() : titleBar->palette, onBackdrop));
 
         if (titleBar->subControls & QStyle::SC_TitleBarLabel) {
             const QRect label =
                     style->subControlRect(control, titleBar, QStyle::SC_TitleBarLabel, widget);
-            painter->setPen(QPen(t.cardStroke, 1));
-            painter->setBrush(Qt::NoBrush);
-            painter->drawPath(roundedTopPath(titleBar->rect));
-            painter->setPen(t.stroke);
-            painter->drawLine(titleBar->rect.bottomLeft(), titleBar->rect.bottomRight());
+            if (!allCornersRounded) {
+                painter->setPen(t.stroke);
+                painter->drawLine(titleBar->rect.left() + 1, titleBar->rect.bottom(),
+                                  titleBar->rect.right() - 1, titleBar->rect.bottom());
+            }
 
             if (!titleBar->text.isEmpty() && label.isValid()) {
                 // Caption text keeps the painter font Qt set for the title
@@ -196,6 +222,21 @@ bool drawMdiComplexControl(const Style *style, QStyle::ComplexControl control,
             }
         }
         painter->restore();
+        if (allCornersRounded) {
+            roundedRect(painter, bounds, Qt::transparent, t.cardStroke, MdiFrameRadius);
+        } else {
+            // Paint the 1 px outer cardStroke inset by 0.5 px (matching
+            // roundedRect's PE_FrameWindow stroke below) outside the fill
+            // clip so the outer half of the antialiased corner arc is never
+            // clipped away, while clipping bottom at titleBar->rect.bottom().
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing);
+            painter->setClipRect(titleBar->rect, Qt::IntersectClip);
+            painter->setPen(QPen(t.cardStroke, 1.0));
+            painter->setBrush(Qt::NoBrush);
+            painter->drawPath(roundedTopPath(bounds.adjusted(0.5, 0.5, -0.5, 1.0), MdiFrameRadius));
+            painter->restore();
+        }
         return true;
     }
 

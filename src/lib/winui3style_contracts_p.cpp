@@ -5,6 +5,7 @@
 #include "winui3density_p.h"
 #include "winui3helpers_p.h"
 #include "winui3style_properties_p.h"
+#include "winui3tokens_p.h"
 #include "winui3typography_p.h"
 
 #include <winui3style/winui3icons.h>
@@ -764,10 +765,10 @@ int styleHint(const Style *style, QStyle::StyleHint hint, const QStyleOption *op
         // QCommonStyle's default of 1 framed them as stock tool buttons.
         return 0;
     case QStyle::SH_TitleBar_NoBorder:
-        // The MDI header paints its own card surface to the subwindow edges
-        // (issue #275); Qt then insets nothing around the title rect and
-        // clips PE_FrameWindow below the header, so the header draws the
-        // top frame outline itself.
+        // The MDI header paints its card surface directly to the subwindow
+        // edges (issue #275), matching the default Windows style; Qt skips
+        // the 4 px frame band and clips PE_FrameWindow below the header so
+        // CC_TitleBar draws the rounded top outline cleanly itself.
         return 1;
     case QStyle::SH_TitleBar_AutoRaise:
         // QMdiSubWindow only reports State_MouseOver/activeSubControls for
