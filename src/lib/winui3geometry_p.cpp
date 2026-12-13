@@ -12,6 +12,7 @@
 #include <QStyleOptionGroupBox>
 #include <QStyleOptionSlider>
 #include <QStyleOptionSpinBox>
+#include <QStyleOptionTitleBar>
 #include <QStyleOptionToolButton>
 
 namespace WinUI3::Private {
@@ -154,9 +155,9 @@ std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QStyleOpti
     case QStyle::PM_ButtonIconSize:
         // Qt sizes a dock title button's glyph from PM_SmallIconSize and paints
         // it into the slot SE_DockWidgetCloseButton reports, so the 16 px
-        // toolbar mark fills the slot edge to edge. The title row carries a
-        // 10 px glyph in its 16 px slot instead (issue #277: a small reduction
-        // from #43's 12 px in 20 px, closer to windowsvista's dock buttons).
+        // toolbar mark would fill the slot edge to edge. The title row carries
+        // a smaller Fluent glyph instead, leaving the Subtle hover visible
+        // around it.
         if (metric == QStyle::PM_SmallIconSize && widget
             && (widget->inherits("QDockWidgetTitleButton")
                 || widget->property(dockTitleButtonProperty).toBool()))
@@ -174,6 +175,23 @@ std::optional<int> pixelMetricValue(QStyle::PixelMetric metric, const QStyleOpti
         return DockTitleInset;
     case QStyle::PM_DockWidgetTitleBarButtonMargin:
         return (DockTitleButtonExtent - DockTitleIconExtent) / 2;
+    case QStyle::PM_TitleBarHeight: {
+        // TitleBarCompactHeight 32 (pinned TitleBar_themeresources.xaml; the
+        // pinned Compact density style has no TitleBar override). The project
+        // Compact density instead follows the dock-title rule (32/24 editor
+        // minima): 24 px, growing only for larger fonts like the dock title.
+        const int fontHeight = option ? option->fontMetrics.height()
+                                      : (widget ? widget->fontMetrics().height() : 0);
+        return densityModeFor(widget) == DensityMode::Compact
+                ? qMax(MdiCompactTitleHeight, fontHeight + 4)
+                : qMax(MdiTitleHeight, fontHeight + 12);
+    }
+    case QStyle::PM_TitleBarButtonSize:
+        return MdiTitleButtonExtent;
+    case QStyle::PM_TitleBarButtonIconSize:
+        return MdiTitleIconExtent;
+    case QStyle::PM_MdiSubWindowFrameWidth:
+        return 4;
     case QStyle::PM_SizeGripSize:
         return 16;
     case QStyle::PM_HeaderMargin:
@@ -457,6 +475,96 @@ std::optional<QRect> complexControlRect(QStyle::ComplexControl control,
         if (subControl == QStyle::SC_SpinBoxFrame)
             return option->rect;
     }
+    if (control == QStyle::CC_TitleBar) {
+        // QMdiSubWindow header (issue #275). Presence follows the QCommonStyle
+        // rules (flags + window state); every subcontrol returns a rect here
+        // (empty when absent) so the base layout never leaks through.
+        if (const auto *titleBar = qstyleoption_cast<const QStyleOptionTitleBar *>(option)) {
+            const QRect &rect = titleBar->rect;
+            const int captionWidth = densityModeFor(widget) == DensityMode::Compact
+                    ? MdiCompactCaptionButtonWidth
+                    : MdiCaptionButtonWidth;
+            const int closeWidth = densityModeFor(widget) == DensityMode::Compact
+                    ? MdiCompactCloseButtonWidth
+                    : MdiCloseButtonWidth;
+            const bool minimized = titleBar->titleBarState & Qt::WindowMinimized;
+            const bool maximized = titleBar->titleBarState & Qt::WindowMaximized;
+            const Qt::WindowFlags flags = titleBar->titleBarFlags;
+            const bool sysMenu = flags & Qt::WindowSystemMenuHint;
+            const bool closeButton =
+                    (flags & (Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint)) != 0;
+            const std::pair<QStyle::SubControl, bool> trailing[] = {
+                { QStyle::SC_TitleBarContextHelpButton, flags & Qt::WindowContextHelpButtonHint },
+                { QStyle::SC_TitleBarMinButton,
+                  (flags & Qt::WindowMinimizeButtonHint) && !minimized },
+                { QStyle::SC_TitleBarNormalButton,
+                  ((flags & Qt::WindowMinimizeButtonHint) && minimized)
+                          || ((flags & Qt::WindowMaximizeButtonHint) && maximized) },
+                { QStyle::SC_TitleBarMaxButton,
+                  (flags & Qt::WindowMaximizeButtonHint) && !maximized },
+                { QStyle::SC_TitleBarShadeButton,
+                  (flags & Qt::WindowShadeButtonHint) && !minimized },
+                { QStyle::SC_TitleBarUnshadeButton,
+                  (flags & Qt::WindowShadeButtonHint) && minimized },
+                { QStyle::SC_TitleBarCloseButton, closeButton },
+            };
+            const auto visual = [&](const QRect &logical) {
+                return QStyle::visualRect(titleBar->direction, rect, logical);
+            };
+            if (subControl == QStyle::SC_TitleBarSysMenu) {
+                return sysMenu ? visual(QRect(rect.left() + 2, rect.top(), 24, rect.height()))
+                               : QRect();
+            }
+            // Trailing stack (LTR): caption-width slots contiguous from the
+            // right edge, full header height — the default Windows style's
+            // measured layout (issue #275 follow-up).
+            int stackRight = rect.right();
+            QRect found;
+            bool haveFound = false;
+            for (int i = int(std::size(trailing)) - 1; i >= 0; --i) {
+                if (!trailing[i].second)
+                    continue;
+                const int slotWidth = trailing[i].first == QStyle::SC_TitleBarCloseButton
+                        ? closeWidth
+                        : captionWidth;
+                const QRect slotRect(stackRight - slotWidth + 1, rect.top(), slotWidth,
+                                     rect.height());
+                if (trailing[i].first == subControl) {
+                    found = slotRect;
+                    haveFound = true;
+                }
+                stackRight = slotRect.left() - 1;
+            }
+            if (subControl == QStyle::SC_TitleBarLabel) {
+                const int left = rect.left() + (sysMenu ? 37 : 16);
+                return visual(
+                        QRect(left, rect.top(), qMax(0, stackRight - left + 1), rect.height()));
+            }
+            return haveFound ? visual(found) : QRect();
+        }
+    }
+    if (control == QStyle::CC_MdiControls) {
+        // Maximized-subwindow buttons in the menu-bar corners: equal slots
+        // across the controller widget rect, in Min/Normal/Close order.
+        const QStyle::SubControl order[] = { QStyle::SC_MdiMinButton, QStyle::SC_MdiNormalButton,
+                                             QStyle::SC_MdiCloseButton };
+        int count = 0;
+        int index = -1;
+        for (QStyle::SubControl sc : order) {
+            if (!(option->subControls & sc))
+                continue;
+            if (sc == subControl)
+                index = count;
+            ++count;
+        }
+        if (count == 0 || index < 0)
+            return QRect();
+        const int slotWidth = option->rect.width() / count;
+        const int x = option->rect.left() + index * slotWidth;
+        const int width = index == count - 1 ? option->rect.right() - x + 1 : slotWidth;
+        return QStyle::visualRect(option->direction, option->rect,
+                                  QRect(x, option->rect.top(), width, option->rect.height()));
+    }
     return std::nullopt;
 }
 
@@ -521,6 +629,22 @@ std::optional<QStyle::SubControl> complexControlHitTest(QStyle::ComplexControl c
                                         QStyle::SC_ScrollBarSlider, QStyle::SC_ScrollBarSubPage,
                                         QStyle::SC_ScrollBarAddPage, QStyle::SC_ScrollBarGroove })
             if (contains(sub))
+                return sub;
+        return QStyle::SC_None;
+    case QStyle::CC_TitleBar:
+        for (QStyle::SubControl sub :
+             { QStyle::SC_TitleBarSysMenu, QStyle::SC_TitleBarContextHelpButton,
+               QStyle::SC_TitleBarMinButton, QStyle::SC_TitleBarMaxButton,
+               QStyle::SC_TitleBarNormalButton, QStyle::SC_TitleBarShadeButton,
+               QStyle::SC_TitleBarUnshadeButton, QStyle::SC_TitleBarCloseButton,
+               QStyle::SC_TitleBarLabel })
+            if (contains(sub))
+                return sub;
+        return QStyle::SC_None;
+    case QStyle::CC_MdiControls:
+        for (QStyle::SubControl sub :
+             { QStyle::SC_MdiMinButton, QStyle::SC_MdiNormalButton, QStyle::SC_MdiCloseButton })
+            if ((option->subControls & sub) && contains(sub))
                 return sub;
         return QStyle::SC_None;
     default:

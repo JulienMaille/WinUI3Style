@@ -5,6 +5,7 @@
 #include "winui3density_p.h"
 #include "winui3helpers_p.h"
 #include "winui3style_properties_p.h"
+#include "winui3tokens_p.h"
 #include "winui3typography_p.h"
 
 #include <winui3style/winui3icons.h>
@@ -597,6 +598,11 @@ QSize sizeFromContents(const Style *style, QStyle::ContentsType type, const QSty
     case QStyle::CT_GroupBox:
         size = groupBoxSize(size, contentsSize);
         break;
+    case QStyle::CT_MdiControls:
+        // ControllerWidget offers 3 * PM_TitleBarButtonSize; keep its height
+        // at the title-bar button extent when fewer controls are visible.
+        size.setHeight(qMax(size.height(), MdiTitleButtonExtent));
+        break;
     default:
         return style->QProxyStyle::sizeFromContents(type, option, contentsSize, widget);
     }
@@ -687,8 +693,8 @@ QRect subElementRect(const Style *style, QStyle::SubElement element, const QStyl
             const int offset = element == QStyle::SE_DockWidgetFloatButton && dock->closable
                     ? slot + DockTitleButtonGap
                     : 0;
-            logical = QRect(length - DockTitleInset - slot - offset, (thickness - slot) / 2, slot,
-                            slot);
+            logical = QRect(length - DockTitleButtonInset - slot - offset, (thickness - slot) / 2,
+                            slot, slot);
         }
         if (vertical) {
             // The title reads bottom-up; its trailing edge (buttons) is top.
@@ -810,6 +816,17 @@ int styleHint(const Style *style, QStyle::StyleHint hint, const QStyleOption *op
         // otherwise paint that frame under our own CC_ToolButton panel).
         // QCommonStyle's default of 1 framed them as stock tool buttons.
         return 0;
+    case QStyle::SH_TitleBar_NoBorder:
+        // The MDI header paints its card surface directly to the subwindow
+        // edges (issue #275), matching the default Windows style; Qt skips
+        // the 4 px frame band and clips PE_FrameWindow below the header so
+        // CC_TitleBar draws the rounded top outline cleanly itself.
+        return 1;
+    case QStyle::SH_TitleBar_AutoRaise:
+        // QMdiSubWindow only reports State_MouseOver/activeSubControls for
+        // title-bar buttons when this hint is on; QCommonStyle's default
+        // (off) left the header hover fills unreachable in real paints.
+        return 1;
     case QStyle::SH_Widget_Animate:
         return Style::animationsAllowed() ? 1 : 0;
     case QStyle::SH_ScrollBar_Transient:
