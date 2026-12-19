@@ -9,6 +9,7 @@
 #include <QtTest>
 
 #include <memory>
+#include <new>
 #include <type_traits>
 
 using WinUI3::Private::FramePropertyRegistry;
@@ -30,6 +31,7 @@ private slots:
     void boundsPropertiesPerObject();
     void offThreadPublicAccessIsRejected();
     void destroyedOnOwningWorkerThreadCleansUpOnGuiThread();
+    void reusedAddressSurvivesDeferredCleanup();
     void recentlyTouchedObjectSurvivesEviction();
 };
 
@@ -176,6 +178,31 @@ void FramePropertyRegistryTest::destroyedOnOwningWorkerThreadCleansUpOnGuiThread
     registry.set(&probe, "value", 2);
     QCOMPARE(registry.value(&probe, "value").toInt(), 2);
     registry.clearObject(&probe);
+}
+
+void FramePropertyRegistryTest::reusedAddressSurvivesDeferredCleanup()
+{
+    alignas(QObject) unsigned char storage[sizeof(QObject)];
+    QThread worker;
+    worker.start();
+    auto *old = new (storage) QObject;
+    old->moveToThread(&worker);
+    auto &registry = FramePropertyRegistry::instance();
+    registry.set(old, "old", 1);
+    const bool invoked = QMetaObject::invokeMethod(old, [old] { old->~QObject(); },
+                                                   Qt::BlockingQueuedConnection);
+    auto *replacement = new (storage) QObject;
+    const bool inheritedOld = registry.value(replacement, "old").isValid();
+    registry.set(replacement, "new", 2);
+    QCoreApplication::processEvents();
+    const QVariant newValue = registry.value(replacement, "new");
+    replacement->~QObject();
+    worker.quit();
+    const bool stopped = worker.wait(5000);
+    QVERIFY(invoked);
+    QVERIFY(stopped);
+    QVERIFY(!inheritedOld);
+    QCOMPARE(newValue.toInt(), 2);
 }
 
 void FramePropertyRegistryTest::recentlyTouchedObjectSurvivesEviction()

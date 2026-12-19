@@ -47,7 +47,7 @@ QVariant FramePropertyRegistry::value(const QObject *object, const QByteArray &n
         return {};
 
     const auto objectIt = m_objects.constFind(const_cast<QObject *>(object));
-    if (objectIt == m_objects.cend())
+    if (objectIt == m_objects.cend() || objectIt->object != object)
         return {};
 
     // Refresh recency on read as well as on set(): paint paths read focus
@@ -101,6 +101,10 @@ FramePropertyRegistry::ObjectState *FramePropertyRegistry::ensureObject(QObject 
         return nullptr;
 
     auto objectIt = m_objects.find(object);
+    if (objectIt != m_objects.end() && objectIt->object != object) {
+        removeObject(object, true);
+        objectIt = m_objects.end();
+    }
     if (objectIt != m_objects.end()) {
         m_objectInsertionOrder.splice(m_objectInsertionOrder.end(), m_objectInsertionOrder,
                                       objectIt->orderIt);
@@ -116,6 +120,9 @@ FramePropertyRegistry::ObjectState *FramePropertyRegistry::ensureObject(QObject 
         return nullptr;
 
     ObjectState state;
+    state.object = object;
+    state.generation = ++m_nextGeneration;
+    const quint64 generation = state.generation;
     // No QObject context is passed on purpose: the registry itself is not a
     // QObject (it is read from paint paths and must stay a plain value
     // store), so there is no owning registry object to receive queued
@@ -125,7 +132,7 @@ FramePropertyRegistry::ObjectState *FramePropertyRegistry::ensureObject(QObject 
     // defense in depth, so a worker-thread destroyed() can never mutate
     // the shared hashes directly.
     state.destroyedConnection =
-            QObject::connect(object, &QObject::destroyed, [this](QObject *destroyedObject) {
+            QObject::connect(object, &QObject::destroyed, [this, generation](QObject *destroyedObject) {
                 // isGuiThread() (not checkGuiThread()): off-thread delivery
                 // is an expected branch here, and the asserting variant
                 // would abort debug builds before the queued cleanup below.
@@ -139,7 +146,11 @@ FramePropertyRegistry::ObjectState *FramePropertyRegistry::ensureObject(QObject 
                 if (QCoreApplication *application = QCoreApplication::instance()) {
                     QMetaObject::invokeMethod(
                             application,
-                            [this, destroyedObject] { removeObject(destroyedObject, false); },
+                            [this, destroyedObject, generation] {
+                                const auto it = m_objects.constFind(destroyedObject);
+                                if (it != m_objects.cend() && it->generation == generation)
+                                    removeObject(destroyedObject, false);
+                            },
                             Qt::QueuedConnection);
                 }
             });
@@ -195,7 +206,7 @@ void FramePropertyRegistry::clear(QObject *object, const QByteArray &name)
         return;
 
     auto objectIt = m_objects.find(object);
-    if (objectIt == m_objects.end())
+    if (objectIt == m_objects.end() || objectIt->object != object)
         return;
 
     ObjectState &state = objectIt.value();

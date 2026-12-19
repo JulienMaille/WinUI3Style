@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QList>
 #include <QMetaObject>
+#include <QPointer>
 #include <QVariant>
 
 #include <list>
@@ -62,6 +63,8 @@ public:
 private:
     struct ObjectState
     {
+        QPointer<QObject> object;
+        quint64 generation = 0;
         QHash<QByteArray, QVariant> values;
         QList<QByteArray> insertionOrder;
         QMetaObject::Connection destroyedConnection;
@@ -88,6 +91,7 @@ private:
     static constexpr qsizetype MaxPropertiesPerObject = 64;
 
     QHash<QObject *, ObjectState> m_objects;
+    quint64 m_nextGeneration = 0;
     // Mutable: const value() reads refresh recency (see ensureObject()).
     mutable std::list<QObject *> m_objectInsertionOrder;
 };
