@@ -1,5 +1,13 @@
 # Control coverage ledger
 
+## Plain dialog theme refresh (2026-12-19)
+
+The ContentDialog mapping remains limited to `QMessageBox` and explicitly
+opted-in `QDialog`; ordinary dialogs must retain their own layout. A live
+Gallery-hosted plain dialog changed minimum size and margins on a theme switch.
+`plainDialogRetainsLayoutOnThemeSwitch` covers the mechanism. ContentDialog
+coverage remains partial pending the full live comparison.
+
 Status meanings are defined in `METHODOLOGY.md`: `Verified` requires live
 mouse, keyboard, theme and motion evidence; tests alone raise a row only to
 `source-audited`. `partial`/`not covered` rows claim no complete WinUI

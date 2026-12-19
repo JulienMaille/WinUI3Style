@@ -52,6 +52,7 @@ private slots:
     void wizardOpenThemeSwitchLifecycle();
     void wizardHeaderUsesUniformSurface();
     void persistentDialogSurvivesThemeSwitch();
+    void plainDialogRetainsLayoutOnThemeSwitch();
     void applicationStyleReplacementQueuesDialogFooterDeletion();
     void contentDialogScrimLifecycle();
     void contentDialogScrimOwnershipCleared();
@@ -71,6 +72,25 @@ void WinUI3DialogsTest::init()
 void WinUI3DialogsTest::cleanup()
 {
     cleanupStandardWinUI3TestWidgets();
+}
+
+void WinUI3DialogsTest::plainDialogRetainsLayoutOnThemeSwitch()
+{
+    QDialog dialog;
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->setContentsMargins(3, 4, 5, 6);
+    layout->setSpacing(7);
+    layout->addWidget(new QLabel(QStringLiteral("Plain dialog")));
+    dialog.show();
+    QTRY_VERIFY(dialog.isVisible());
+    const QSize minimum = dialog.minimumSize();
+    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
+    QVERIFY(style);
+    style->setThemeMode(WinUI3::ThemeMode::Dark);
+    QCOMPARE(dialog.minimumSize(), minimum);
+    QCOMPARE(layout->contentsMargins(), QMargins(3, 4, 5, 6));
+    QCOMPARE(layout->spacing(), 7);
+    QVERIFY(!dialog.findChild<QWidget *>(QStringLiteral("_winui_content_dialog_footer_surface")));
 }
 
 void WinUI3DialogsTest::contentDialogContract()
