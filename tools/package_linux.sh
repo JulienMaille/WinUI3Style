@@ -7,6 +7,11 @@ if [[ $# -lt 3 || $# -gt 5 ]]; then
 fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if ! dirty="$(git -C "$repo_root" status --porcelain --untracked-files=all)" \
+    || [[ -n "$dirty" ]]; then
+    echo "Commit all tracked and untracked source/document changes before packaging (no revision mismatch)." >&2
+    exit 1
+fi
 mkdir -p "$1"
 build_dir="$(cd "$1" && pwd)"
 qt_root="$(cd "$2" && pwd)"
