@@ -210,7 +210,8 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
         bool anyIcon = false;
         if (match) {
             for (int row = match->scannedRows; row < combo->count(); ++row) {
-                match->longest = qMax(match->longest, metrics.horizontalAdvance(combo->itemText(row)));
+                match->longest =
+                        qMax(match->longest, metrics.horizontalAdvance(combo->itemText(row)));
                 match->anyIcon = match->anyIcon || !combo->itemIcon(row).isNull();
             }
             match->scannedRows = combo->count();
@@ -237,17 +238,20 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
             const auto invalidate = [&entry] { entry.valid = false; };
             const auto *model = combo->model();
             entry.connections = {
-                QObject::connect(model, &QAbstractItemModel::dataChanged, combo,
-                                 [&entry](const QModelIndex &topLeft, const QModelIndex &bottomRight) {
-                                     if (entry.valid && topLeft.parent() == entry.root
-                                         && topLeft.column() <= entry.column
-                                         && entry.column <= bottomRight.column()
-                                         && topLeft.row() < entry.scannedRows)
-                                         entry.valid = false;
-                                 }),
-                QObject::connect(model, &QAbstractItemModel::modelAboutToBeReset, combo, invalidate),
+                QObject::connect(
+                        model, &QAbstractItemModel::dataChanged, combo,
+                        [&entry](const QModelIndex &topLeft, const QModelIndex &bottomRight) {
+                            if (entry.valid && topLeft.parent() == entry.root
+                                && topLeft.column() <= entry.column
+                                && entry.column <= bottomRight.column()
+                                && topLeft.row() < entry.scannedRows)
+                                entry.valid = false;
+                        }),
+                QObject::connect(model, &QAbstractItemModel::modelAboutToBeReset, combo,
+                                 invalidate),
                 QObject::connect(model, &QAbstractItemModel::modelReset, combo, invalidate),
-                QObject::connect(model, &QAbstractItemModel::layoutAboutToBeChanged, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::layoutAboutToBeChanged, combo,
+                                 invalidate),
                 QObject::connect(model, &QAbstractItemModel::layoutChanged, combo, invalidate),
                 QObject::connect(model, &QAbstractItemModel::rowsInserted, combo,
                                  [&entry](const QModelIndex &parent, int first, int) {
@@ -255,15 +259,19 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
                                          && (parent != entry.root || first < entry.scannedRows))
                                          entry.valid = false;
                                  }),
-                QObject::connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, combo,
+                                 invalidate),
                 QObject::connect(model, &QAbstractItemModel::rowsRemoved, combo, invalidate),
                 QObject::connect(model, &QAbstractItemModel::rowsAboutToBeMoved, combo, invalidate),
                 QObject::connect(model, &QAbstractItemModel::rowsMoved, combo, invalidate),
-                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeInserted, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeInserted, combo,
+                                 invalidate),
                 QObject::connect(model, &QAbstractItemModel::columnsInserted, combo, invalidate),
-                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeRemoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeRemoved, combo,
+                                 invalidate),
                 QObject::connect(model, &QAbstractItemModel::columnsRemoved, combo, invalidate),
-                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeMoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeMoved, combo,
+                                 invalidate),
                 QObject::connect(model, &QAbstractItemModel::columnsMoved, combo, invalidate)
             };
         }
