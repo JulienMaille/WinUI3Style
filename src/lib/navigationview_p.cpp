@@ -380,6 +380,8 @@ void prepareNavigationSurface(QAbstractItemView *view, NavigationViewState *stat
             : QString();
     const bool translucentBackdrop =
             backdrop.compare(QLatin1String("mica"), Qt::CaseInsensitive) == 0
+            || backdrop.compare(QLatin1String("mica-alt"), Qt::CaseInsensitive) == 0
+            || backdrop.compare(QLatin1String("micaalt"), Qt::CaseInsensitive) == 0
             || backdrop.compare(QLatin1String("acrylic"), Qt::CaseInsensitive) == 0;
     if (!translucentBackdrop) {
         restoreNavigationSurface(view, state);

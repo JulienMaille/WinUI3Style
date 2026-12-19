@@ -387,3 +387,10 @@ promote from a green test alone.
 
 Qt tab labels keep mnemonic semantics on TabView (#222): `&Reports` shows
 “Reports”, `&&` a literal ampersand.
+## NavigationView on Mica Alt (2026-12-19)
+
+The NavigationView mapping is unchanged. With both native backdrops granted,
+the Gallery-hosted Mica list had Base alpha 0 but Mica Alt retained alpha 128.
+`navigationMicaAltMatchesMicaSurface` checks the material surface contract;
+official Gallery comparison remains pending.
+
