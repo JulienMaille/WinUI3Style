@@ -104,6 +104,13 @@ button/combo/menu rects missed. Fix: `WinuiVerticalContentCenterOffset`
 offset; TabView selected asymmetry and AppBarButton overflow label unchanged.
 Tests: `pushButtonLabelUsesWinuiVerticalPadding`, `winui3style_textvertical`.
 Status: fixed locally; native replay outstanding, rows stay partial.
+## ComboBox sizing cache (2026-12-19)
+
+The existing ComboBox sizing mapping is unchanged. A Gallery-hosted
+10,000-row model recorded 20,000 data reads on a cached measurement;
+`comboMetricsCacheTracksModelChanges` checks cache hits and model mutation.
+Popup first-open and live comparison remain required after sizing changes.
+
 
 ## Issue #112 — title / body-strong typography (2026-11-22)
 
