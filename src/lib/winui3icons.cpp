@@ -1027,6 +1027,8 @@ QPixmap iconPixmap(const QIcon &source, const QSize &size, qreal devicePixelRati
 {
     if (source.isNull() || size.isEmpty())
         return {};
+    if (devicePixelRatio <= 0.0)
+        devicePixelRatio = 1.0;
     ParsedFluentIcon parsed;
     if (!parseFluentIconName(source.name(), &parsed) || !foreground.isValid()) {
         return Private::iconPixmap(source, size, devicePixelRatio, mode, state);
