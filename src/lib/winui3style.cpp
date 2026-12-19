@@ -891,7 +891,12 @@ void invalidateDensityTree(QWidget *root)
     // Bottom-up: leaves first. findChildren returns parents before children,
     // so walk in reverse. Each level is repositioned and repainted before
     // its parent freezes its own rows.
-    const auto descendants = root->findChildren<QWidget *>(QString(), Qt::FindChildrenRecursively);
+    // Guarded: the style events below are synchronous, and a handler may
+    // delete a sibling, so raw pointers would dangle mid-loop.
+    QPointer<QWidget> guardedRoot(root);
+    QList<QPointer<QWidget>> descendants;
+    for (QWidget *child : root->findChildren<QWidget *>(QString(), Qt::FindChildrenRecursively))
+        descendants.append(child);
     const auto refreshHeader = [](QWidget *widget) {
         if (auto *header = qobject_cast<QHeaderView *>(widget)) {
             const int previousDefault = header->defaultSectionSize();
@@ -915,12 +920,18 @@ void invalidateDensityTree(QWidget *root)
         }
     };
     // Header caches and item-view geometry must agree before any synchronous repaint.
-    for (QWidget *widget : descendants)
-        refreshHeader(widget);
-    refreshHeader(root);
-    for (auto it = descendants.crbegin(); it != descendants.crend(); ++it)
-        invalidateWidget(*it);
-    invalidateWidget(root);
+    for (const QPointer<QWidget> &widget : descendants) {
+        if (widget)
+            refreshHeader(widget);
+    }
+    if (guardedRoot)
+        refreshHeader(guardedRoot);
+    for (auto it = descendants.crbegin(); it != descendants.crend(); ++it) {
+        if (*it)
+            invalidateWidget(*it);
+    }
+    if (guardedRoot)
+        invalidateWidget(guardedRoot);
 }
 
 // Elements the style owns end to end: their paint paths never fall through to

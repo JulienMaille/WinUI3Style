@@ -11,6 +11,7 @@
 #include <QImage>
 #include <QDateEdit>
 #include <QHeaderView>
+#include <QPointer>
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
@@ -50,6 +51,22 @@ protected:
     }
 };
 
+class DeletingDensityHeader final : public QHeaderView
+{
+public:
+    using QHeaderView::QHeaderView;
+    QPointer<QWidget> victim;
+    bool armed = false;
+
+protected:
+    bool event(QEvent *event) override
+    {
+        if (armed && event->type() == QEvent::StyleChange && victim)
+            delete victim.data();
+        return QHeaderView::event(event);
+    }
+};
+
 class CountingComboModel final : public QStandardItemModel
 {
 public:
@@ -69,6 +86,7 @@ private slots:
     void publicPropertyAndConstructors();
     void inheritedLocalProperty();
     void runtimeInvalidatesLayout();
+    void densityChangeSurvivesChildDeletion();
     void geometryContractsAndInvariants();
     void splitButtonMenuWidthMatchesPinnedTemplate();
     void verticalSizeHints_data();
@@ -106,8 +124,14 @@ void WinUI3DensityApiTest::comboMetricsCacheTracksModelChanges()
     model.reads = 0;
     QCOMPARE(measure(), initial);
     QVERIFY2(model.reads < 20, "cached measurement still scanned the model");
+    model.reads = 0;
     model.setData(model.index(0, 0), QString(100, QLatin1Char('W')));
     QVERIFY(measure().width() > initial.width());
+    QVERIFY2(model.reads < 20, "editing one row rescanned the model");
+    model.reads = 0;
+    model.setData(model.index(0, 0), QStringLiteral("Item"));
+    QCOMPARE(measure(), initial);
+    QVERIFY2(model.reads < 20, "editing one row back rescanned the model");
     model.removeRow(0);
     QCOMPARE(measure(), initial);
     model.reads = 0;
@@ -419,6 +443,24 @@ void WinUI3DensityApiTest::runtimeInvalidatesLayout()
     root.setProperty(WinUI3::Style::DensityProperty, QStringLiteral("standard"));
     QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
     QVERIFY(root.layoutRequests > 0);
+}
+
+void WinUI3DensityApiTest::densityChangeSurvivesChildDeletion()
+{
+    WinUI3::Style style;
+    QWidget panel;
+    panel.setStyle(&style);
+    auto *layout = new QVBoxLayout(&panel);
+    auto *first = new DeletingDensityHeader(Qt::Horizontal, &panel);
+    auto *victim = new QHeaderView(Qt::Horizontal, &panel);
+    layout->addWidget(first);
+    layout->addWidget(victim);
+    panel.show();
+    QCoreApplication::processEvents();
+    first->victim = victim;
+    first->armed = true;
+    WinUI3::Style::setDensityMode(&panel, WinUI3::DensityMode::Compact);
+    QVERIFY(first->victim.isNull());
 }
 
 void WinUI3DensityApiTest::splitButtonMenuWidthMatchesPinnedTemplate()

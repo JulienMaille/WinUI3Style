@@ -216,7 +216,11 @@ pixel. It then requires the same strict comparison against the approved
 `tests/baselines/gallery`; a missing baseline or missing/extra state capture is
 a failure. Qt-version-specific raster differences belong in a version-named
 `tests/baselines/gallery-qt/<version>` overlay, which takes precedence over the
-shared baseline without weakening pixel-exact comparison. On Windows, offscreen
+shared baseline without weakening pixel-exact comparison. An overlay is approved
+for the exact Qt build it was captured from, not for every build sharing its
+version string: a locally built Qt with different text rasterization (observed
+as dozens of text-only mismatches on both 32- and 64-bit builds) is not a
+baseline source. Use the official Qt SDK or CI for the gate. On Windows, offscreen
 captures explicitly use the system font directory so Segoe and Fluent glyphs
 cannot silently become tofu boxes.
 `tools/compare_images.py`

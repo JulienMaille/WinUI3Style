@@ -164,7 +164,8 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
         // mapped metric after any sizeFromContents change
         // (METHODOLOGY §1).
         // Model signals keep the bounded cache current without rescanning on
-        // hits: appended rows extend it, anything already measured invalidates.
+        // hits: appended rows extend it, edited rows are remeasured alone from
+        // the cheap per-row records, structural changes invalidate it.
         struct ComboMetricsEntry
         {
             QPersistentModelIndex root;
@@ -172,10 +173,14 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
             QPointer<const QComboBox> combo;
             QPointer<const QAbstractItemModel> model;
             QList<QMetaObject::Connection> connections;
+            QList<int> rowWidths;
+            QList<bool> rowIcons;
             int column = -1;
             int scannedRows = 0;
             int longest = 0;
-            bool anyIcon = false;
+            int iconRows = 0;
+            int dirtyFrom = -1;
+            int dirtyTo = -1;
             bool valid = false;
             ~ComboMetricsEntry()
             {
@@ -208,20 +213,48 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
         const QFontMetrics metrics(option->fontMetrics);
         int longest = 0;
         bool anyIcon = false;
+        const auto appendRow = [&metrics, combo](ComboMetricsEntry &entry, int row) {
+            const int width = metrics.horizontalAdvance(combo->itemText(row));
+            const bool icon = !combo->itemIcon(row).isNull();
+            entry.rowWidths.append(width);
+            entry.rowIcons.append(icon);
+            entry.iconRows += icon ? 1 : 0;
+            entry.longest = qMax(entry.longest, width);
+        };
         if (match) {
-            for (int row = match->scannedRows; row < combo->count(); ++row) {
-                match->longest =
-                        qMax(match->longest, metrics.horizontalAdvance(combo->itemText(row)));
-                match->anyIcon = match->anyIcon || !combo->itemIcon(row).isNull();
+            for (int row = match->dirtyFrom;
+                 row >= 0 && row <= match->dirtyTo && row < match->scannedRows; ++row) {
+                const int width = metrics.horizontalAdvance(combo->itemText(row));
+                const bool icon = !combo->itemIcon(row).isNull();
+                match->iconRows += (icon ? 1 : 0) - (match->rowIcons[row] ? 1 : 0);
+                match->rowIcons[row] = icon;
+                match->rowWidths[row] = width;
             }
+            if (match->dirtyFrom >= 0) {
+                // Recompose from the ints: no model read for untouched rows.
+                match->longest = 0;
+                for (int width : match->rowWidths)
+                    match->longest = qMax(match->longest, width);
+                match->dirtyFrom = match->dirtyTo = -1;
+            }
+            for (int row = match->scannedRows; row < combo->count(); ++row)
+                appendRow(*match, row);
             match->scannedRows = combo->count();
             longest = match->longest;
-            anyIcon = match->anyIcon;
+            anyIcon = match->iconRows > 0;
         } else {
+            QList<int> widths;
+            QList<bool> icons;
+            int iconCount = 0;
             for (int row = 0; row < combo->count(); ++row) {
-                longest = qMax(longest, metrics.horizontalAdvance(combo->itemText(row)));
-                anyIcon = anyIcon || !combo->itemIcon(row).isNull();
+                const int width = metrics.horizontalAdvance(combo->itemText(row));
+                const bool icon = !combo->itemIcon(row).isNull();
+                widths.append(width);
+                icons.append(icon);
+                iconCount += icon ? 1 : 0;
+                longest = qMax(longest, width);
             }
+            anyIcon = iconCount > 0;
             ComboMetricsEntry &entry = entries[nextEntry++ % std::size(entries)];
             for (const auto &connection : entry.connections)
                 QObject::disconnect(connection);
@@ -231,9 +264,12 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
             entry.root = combo->rootModelIndex();
             entry.column = combo->modelColumn();
             entry.fontKey = fontKey;
+            entry.rowWidths = widths;
+            entry.rowIcons = icons;
+            entry.iconRows = iconCount;
             entry.scannedRows = combo->count();
             entry.longest = longest;
-            entry.anyIcon = anyIcon;
+            entry.dirtyFrom = entry.dirtyTo = -1;
             entry.valid = true;
             const auto invalidate = [&entry] { entry.valid = false; };
             const auto *model = combo->model();
@@ -241,11 +277,17 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
                 QObject::connect(
                         model, &QAbstractItemModel::dataChanged, combo,
                         [&entry](const QModelIndex &topLeft, const QModelIndex &bottomRight) {
-                            if (entry.valid && topLeft.parent() == entry.root
-                                && topLeft.column() <= entry.column
-                                && entry.column <= bottomRight.column()
-                                && topLeft.row() < entry.scannedRows)
-                                entry.valid = false;
+                            if (!entry.valid || topLeft.parent() != entry.root
+                                || topLeft.column() > entry.column
+                                || entry.column > bottomRight.column())
+                                return;
+                            const int last = qMin(bottomRight.row(), entry.scannedRows - 1);
+                            if (topLeft.row() > last)
+                                return;
+                            entry.dirtyFrom = entry.dirtyFrom < 0
+                                    ? topLeft.row()
+                                    : qMin(entry.dirtyFrom, topLeft.row());
+                            entry.dirtyTo = qMax(entry.dirtyTo, last);
                         }),
                 QObject::connect(model, &QAbstractItemModel::modelAboutToBeReset, combo,
                                  invalidate),

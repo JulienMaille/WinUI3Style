@@ -14,7 +14,7 @@ git -C "$repo" -c user.name=Test -c user.email=test@example.invalid \
     -c commit.gpgsign=false commit -qm fixture
 
 run_package() {
-    "$BASH" "$repo/tools/package_linux.sh" "$root/build" "$root/qt" "$root/output" \
+    bash "$repo/tools/package_linux.sh" "$root/build" "$root/qt" "$root/output" \
         >"$root/stdout" 2>"$root/stderr"
 }
 

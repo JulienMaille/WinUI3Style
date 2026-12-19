@@ -132,7 +132,17 @@ Status: fixed locally; native replay outstanding, rows stay partial.
 The existing ComboBox sizing mapping is unchanged. A Gallery-hosted
 10,000-row model recorded 20,000 data reads on a cached measurement;
 `comboMetricsCacheTracksModelChanges` checks cache hits and model mutation.
-Popup first-open and live comparison remain required after sizing changes.
+Appended rows extend the measurement and edited rows are remeasured alone from
+per-row records; inserting in the middle still invalidates. Popup first-open
+and live comparison remain required after sizing changes.
+
+## Density refresh with synchronous child deletion (2026-12-19)
+
+Mapping unchanged. A widget handler can delete a sibling while the style sends
+its synchronous style events during a density switch; the child traversal is
+now guarded. `densityChangeSurvivesChildDeletion` covers the lifetime
+mechanism, reproduced as an access violation before the fix.
+
 
 
 ## Issue #112 — title / body-strong typography (2026-11-22)
