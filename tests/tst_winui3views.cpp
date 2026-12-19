@@ -22,6 +22,7 @@
 #include <QAbstractItemView>
 #include <QAccessible>
 #include <QCheckBox>
+#include <QCalendarWidget>
 #include <QComboBox>
 #include <QCommandLinkButton>
 #include <QDialog>
@@ -108,6 +109,7 @@ private slots:
     void treeViewContract();
     void treeSelectionMarkerLeadingEdge();
     void tableEditingPaintContract();
+    void tablePaletteOverrideSurvivesTheme();
     void treeEditingPaintContract();
     void richEditBoxContract();
     void sliderExtremeRangeTicks();
@@ -129,6 +131,49 @@ void WinUI3ViewsTest::init()
 void WinUI3ViewsTest::cleanup()
 {
     cleanupStandardWinUI3TestWidgets();
+}
+
+void WinUI3ViewsTest::tablePaletteOverrideSurvivesTheme()
+{
+    auto *style = qobject_cast<WinUI3::Style *>(qApp->style());
+    QVERIFY(style);
+    QTableWidget table(2, 2);
+    QTableWidget defaultTable(2, 2);
+    table.show();
+    defaultTable.show();
+    QTRY_VERIFY(table.isVisible());
+    QPalette palette = table.palette();
+    const QColor highlight(QStringLiteral("#e0115f"));
+    const QColor base(QStringLiteral("#aabbcc"));
+    palette.setColor(QPalette::Highlight, highlight);
+    palette.setColor(QPalette::Base, base);
+    table.setPalette(palette);
+    auto *editor = new QLineEdit(table.viewport());
+    editor->show();
+    editor->ensurePolished();
+    editor->setPalette(palette);
+    QCalendarWidget calendar;
+    calendar.show();
+    QTRY_VERIFY(calendar.isVisible());
+    calendar.setPalette(palette);
+    style->setThemeMode(WinUI3::ThemeMode::Dark);
+    QCOMPARE(table.palette().color(QPalette::Highlight), highlight);
+    QCOMPARE(table.palette().color(QPalette::Base), base);
+    QCOMPARE(editor->palette().color(QPalette::Highlight), highlight);
+    QCOMPARE(editor->palette().color(QPalette::Base), base);
+    QCOMPARE(calendar.palette().color(QPalette::Highlight), highlight);
+    QCOMPARE(calendar.palette().color(QPalette::Base), base);
+    QCOMPARE(defaultTable.palette().color(QPalette::Highlight),
+             WinUI3::Private::tokens(style->standardPalette()).subtleHover);
+    style->setThemeMode(WinUI3::ThemeMode::Light);
+    QCOMPARE(table.palette().color(QPalette::Highlight), highlight);
+    QCOMPARE(table.palette().color(QPalette::Base), base);
+    QCOMPARE(editor->palette().color(QPalette::Highlight), highlight);
+    QCOMPARE(editor->palette().color(QPalette::Base), base);
+    QCOMPARE(calendar.palette().color(QPalette::Highlight), highlight);
+    QCOMPARE(calendar.palette().color(QPalette::Base), base);
+    QCOMPARE(defaultTable.palette().color(QPalette::Highlight),
+             WinUI3::Private::tokens(style->standardPalette()).subtleHover);
 }
 
 void WinUI3ViewsTest::sliderGeometryContract_data()

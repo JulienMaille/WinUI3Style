@@ -104,6 +104,14 @@ palette/frame only. `WindowText`=`TextFillColorPrimary`,
 `QPalette::Light`/`Dark` fold into inherited `Window`; `CE_ShapedFrame` paints
 `ControlStrokeColorDefault`/`ControlCornerRadius`. No template parity claimed.
 Evidence: `winui3style_lcd_unit`. Status: source-audited.
+## Table palette ownership on theme change (2026-12-19)
+
+The existing item-view and calendar mappings are unchanged. Gallery-hosted
+tables, table editors and calendars lost palettes assigned after polish on
+Light → Dark; `tablePaletteOverrideSurvivesTheme` checks their
+application-owned Highlight and Base roles. Item-view and calendar coverage
+remains partial pending broader palette and live comparison checks.
+
 
 ## Issue #119 — text one pixel too low (2026-11-22)
 
