@@ -104,7 +104,6 @@ private slots:
     void comboPopupSelectedItemKeepsIcon();
     void comboReleaseActivationAndMarkerMotion();
     void comboPopupAssociationLifecycle();
-
     void comboChevronMotion();
     void comboChevronGeometry();
     void destroyedPressedComboDoesNotAffectReplacement();
@@ -676,8 +675,6 @@ void WinUI3ComboBoxTest::comboPopupAssociationLifecycle()
     delete combo;
     QVERIFY(guardedCombo.isNull());
 }
-
-
 
 void WinUI3ComboBoxTest::comboChevronMotion()
 {
