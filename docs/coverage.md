@@ -7,6 +7,13 @@ fidelity. Values live in `src/lib/winui3tokens_p.h` and
 `docs/winui-2.4/observations.md`; this ledger keeps only mapping, status,
 pinned source, token names and test names.
 
+## ComboBox quick-release motion (2026-12-19)
+
+The existing ComboBox mapping is unchanged. A Gallery-hosted native probe
+showed a quick click freezing an in-flight hover animation at 0.84.
+`quickComboReleaseKeepsHoverAnimation` covers the independent animation
+lifecycle; live official Gallery motion comparison remains pending.
+
 ## Designer tree editor double-draw (2026-12-13)
 
 Mapping unchanged (item-view rows); defect fix in `CE_ItemViewItem`, not a new

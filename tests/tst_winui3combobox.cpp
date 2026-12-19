@@ -104,6 +104,7 @@ private slots:
     void comboReleaseActivationAndMarkerMotion();
     void comboPopupAssociationLifecycle();
     void comboChevronMotion();
+    void quickComboReleaseKeepsHoverAnimation();
     void comboChevronGeometry();
     void comboOpenPopupKeyboardNavMovesHoverPill();
     void autoSuggestHoverPillMatchesMenuPill();
@@ -672,6 +673,24 @@ void WinUI3ComboBoxTest::comboPopupAssociationLifecycle()
     QPointer<QComboBox> guardedCombo(combo);
     delete combo;
     QVERIFY(guardedCombo.isNull());
+}
+
+void WinUI3ComboBoxTest::quickComboReleaseKeepsHoverAnimation()
+{
+    QComboBox combo;
+    combo.addItems({ QStringLiteral("One"), QStringLiteral("Two") });
+    combo.resize(180, 32);
+    combo.show();
+    QTRY_VERIFY(combo.isVisible());
+    QEnterEvent enter(combo.rect().center(), combo.rect().center(),
+                      combo.mapToGlobal(combo.rect().center()));
+    QCoreApplication::sendEvent(&combo, &enter);
+    QTRY_VERIFY_WITH_TIMEOUT(frameReal(&combo, "_winui_hover_progress") > 0.0, 100);
+    QVERIFY(frameReal(&combo, "_winui_hover_progress") < 1.0);
+    QTest::mousePress(&combo, Qt::LeftButton, Qt::NoModifier, combo.rect().center());
+    QTest::mouseRelease(&combo, Qt::LeftButton, Qt::NoModifier, combo.rect().center());
+    QTRY_VERIFY_WITH_TIMEOUT(frameReal(&combo, "_winui_hover_progress") > 0.99, 500);
+    combo.hidePopup();
 }
 
 void WinUI3ComboBoxTest::comboChevronMotion()
