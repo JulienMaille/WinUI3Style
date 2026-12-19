@@ -7,13 +7,6 @@ fidelity. Values live in `src/lib/winui3tokens_p.h` and
 `docs/winui-2.4/observations.md`; this ledger keeps only mapping, status,
 pinned source, token names and test names.
 
-## ComboBox pressed-instance cleanup (#315)
-
-The existing ComboBox mapping is unchanged. Destroying a pressed ComboBox must
-not leave press state that affects a replacement at the same address;
-`destroyedPressedComboDoesNotAffectReplacement` covers this lifecycle. Live
-comparison remains pending.
-
 ## Designer tree editor double-draw (2026-12-13)
 
 Mapping unchanged (item-view rows); defect fix in `CE_ItemViewItem`, not a new
@@ -122,6 +115,13 @@ UI Variable Text` lacks Semibold (DemiBold→Bold, 14 px optical size). Fix:
 generic `Segoe UI Variable` @600, `opsz` pinned on Qt ≥6.7; fallback `Segoe UI`
 where the variable font is absent. Evidence: `winuiTypographyFontContract`.
 Status: fixed; full side-by-side outstanding, rows stay partial.
+## ComboBox pressed-instance cleanup (#315)
+
+The existing ComboBox mapping is unchanged. Destroying a pressed ComboBox must
+not leave press state that affects a replacement at the same address;
+`destroyedPressedComboDoesNotAffectReplacement` covers this lifecycle. Live
+comparison remains pending.
+
 
 ## Issue #69 — standard pixmap icon audit surface (2026-11-15)
 
