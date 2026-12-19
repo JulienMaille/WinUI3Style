@@ -9,6 +9,7 @@
 #include <QtTest>
 
 #include <memory>
+#include <new>
 #include <type_traits>
 
 using WinUI3::Private::FramePropertyRegistry;
@@ -30,6 +31,7 @@ private slots:
     void boundsPropertiesPerObject();
     void offThreadPublicAccessIsRejected();
     void destroyedOnOwningWorkerThreadCleansUpOnGuiThread();
+    void reusedAddressSurvivesDeferredCleanup();
     void recentlyTouchedObjectSurvivesEviction();
 };
 
@@ -176,6 +178,45 @@ void FramePropertyRegistryTest::destroyedOnOwningWorkerThreadCleansUpOnGuiThread
     registry.set(&probe, "value", 2);
     QCOMPARE(registry.value(&probe, "value").toInt(), 2);
     registry.clearObject(&probe);
+}
+
+void FramePropertyRegistryTest::reusedAddressSurvivesDeferredCleanup()
+{
+    alignas(QObject) unsigned char storage[sizeof(QObject)];
+    QThread worker;
+    worker.start();
+    auto *old = new (storage) QObject;
+    old->moveToThread(&worker);
+    auto &registry = FramePropertyRegistry::instance();
+    registry.set(old, "old", 1);
+    const bool invoked = QMetaObject::invokeMethod(
+            old, [old] { old->~QObject(); }, Qt::BlockingQueuedConnection);
+    auto *replacement = new (storage) QObject;
+    const bool inheritedOld = registry.value(replacement, "old").isValid();
+    registry.set(replacement, "new", 2);
+    QCoreApplication::processEvents();
+    const QVariant newValue = registry.value(replacement, "new");
+    // Fill the registry to its bound: the predecessor's stale eviction-order
+    // node would be popped first and erase this replacement's live state.
+    std::vector<std::unique_ptr<QObject>> others;
+    others.reserve(2048);
+    const auto addOther = [&] {
+        others.push_back(std::make_unique<QObject>());
+        registry.set(others.back().get(), "value", 1);
+    };
+    for (int i = 0; i < 2047; ++i)
+        addOther();
+    QCOMPARE(registry.value(replacement, "new").toInt(), 2); // refresh recency
+    addOther(); // triggers eviction
+    const QVariant survivedEviction = registry.value(replacement, "new");
+    replacement->~QObject();
+    worker.quit();
+    const bool stopped = worker.wait(5000);
+    QVERIFY(invoked);
+    QVERIFY(stopped);
+    QVERIFY(!inheritedOld);
+    QCOMPARE(newValue.toInt(), 2);
+    QCOMPARE(survivedEviction.toInt(), 2);
 }
 
 void FramePropertyRegistryTest::recentlyTouchedObjectSurvivesEviction()
