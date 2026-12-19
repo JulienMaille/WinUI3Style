@@ -22,6 +22,7 @@
 #include <QFrame>
 #include <QListView>
 #include <QProgressBar>
+#include <QPointer>
 #include <QTableView>
 #include <QTabBar>
 #include <QStyleOptionButton>
@@ -162,30 +163,26 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
         // ("Docum..." live). First-open popup tests still guard the
         // mapped metric after any sizeFromContents change
         // (METHODOLOGY §1).
-        // Memoize the scan: sizeFromContents backs sizeHint(), which layout
-        // queries repeatedly, and shaping every item text per query makes
-        // population O(n^2). A small ring keyed by combo, model, font and
-        // a fingerprint of row texts/icon presence (any content change
-        // misses) bounds the retained variants.
+        // Model signals invalidate the bounded cache without rescanning on hits.
         struct ComboMetricsEntry
         {
-            const QComboBox *combo = nullptr;
-            const QAbstractItemModel *model = nullptr;
-            int count = -1;
+            QPointer<const QComboBox> combo;
+            QPointer<const QAbstractItemModel> model;
+            QPersistentModelIndex root;
+            int column = -1;
             quint64 fontKey = 0;
-            quint64 fingerprint = 0;
             int longest = 0;
             bool anyIcon = false;
+            bool valid = false;
+            QList<QMetaObject::Connection> connections;
+            ~ComboMetricsEntry()
+            {
+                for (const auto &connection : connections)
+                    QObject::disconnect(connection);
+            }
         };
         static thread_local ComboMetricsEntry entries[8];
         static thread_local std::size_t nextEntry = 0;
-        quint64 fingerprint = 1469598103934665603ull;
-        for (int row = 0; row < combo->count(); ++row) {
-            fingerprint ^= qHash(combo->itemText(row), static_cast<uint>(fingerprint));
-            fingerprint ^=
-                    combo->itemIcon(row).isNull() ? 0x9e3779b97f4a7c15ull : 0xc2b2ae3d27d4eb4full;
-            fingerprint *= 1099511628211ull;
-        }
         quint64 fontKey = 1469598103934665603ull;
         const auto mixMetric = [&fontKey](int value) {
             fontKey ^= static_cast<quint64>(static_cast<uint>(value));
@@ -201,9 +198,9 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
         bool anyIcon = false;
         bool cached = false;
         for (const ComboMetricsEntry &entry : entries) {
-            if (entry.combo == combo && entry.model == combo->model()
-                && entry.count == combo->count() && entry.fontKey == fontKey
-                && entry.fingerprint == fingerprint) {
+            if (entry.valid && entry.combo == combo && entry.model == combo->model()
+                && entry.root == combo->rootModelIndex() && entry.column == combo->modelColumn()
+                && entry.fontKey == fontKey) {
                 longest = entry.longest;
                 anyIcon = entry.anyIcon;
                 cached = true;
@@ -217,8 +214,37 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
                 anyIcon = anyIcon || !combo->itemIcon(row).isNull();
             }
             ComboMetricsEntry &entry = entries[nextEntry++ % std::size(entries)];
-            entry = {
-                combo, combo->model(), combo->count(), fontKey, fingerprint, longest, anyIcon
+            for (const auto &connection : entry.connections)
+                QObject::disconnect(connection);
+            entry.connections.clear();
+            entry.combo = combo;
+            entry.model = combo->model();
+            entry.root = combo->rootModelIndex();
+            entry.column = combo->modelColumn();
+            entry.fontKey = fontKey;
+            entry.longest = longest;
+            entry.anyIcon = anyIcon;
+            entry.valid = true;
+            const auto invalidate = [&entry] { entry.valid = false; };
+            const auto *model = combo->model();
+            entry.connections = {
+                QObject::connect(model, &QAbstractItemModel::dataChanged, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::modelAboutToBeReset, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::modelReset, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::layoutAboutToBeChanged, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::layoutChanged, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::rowsAboutToBeInserted, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::rowsInserted, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::rowsRemoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::rowsAboutToBeMoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::rowsMoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeInserted, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsInserted, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeRemoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsRemoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsAboutToBeMoved, combo, invalidate),
+                QObject::connect(model, &QAbstractItemModel::columnsMoved, combo, invalidate)
             };
         }
         int need = longest + density.comboEditLeftPadding + density.comboArrowWidth;

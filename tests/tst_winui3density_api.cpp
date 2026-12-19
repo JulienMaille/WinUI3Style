@@ -31,6 +31,7 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QStyleOptionToolButton>
+#include <QStandardItemModel>
 #include <QTreeView>
 #include <QVBoxLayout>
 
@@ -49,6 +50,17 @@ protected:
     }
 };
 
+class CountingComboModel final : public QStandardItemModel
+{
+public:
+    mutable int reads = 0;
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override
+    {
+        ++reads;
+        return QStandardItemModel::data(index, role);
+    }
+};
+
 class WinUI3DensityApiTest final : public QObject
 {
     Q_OBJECT
@@ -63,6 +75,7 @@ private slots:
     void verticalSizeHints();
     void navigationViewRelayoutsAtRuntime();
     void comboClosedTextContracts();
+    void comboMetricsCacheTracksModelChanges();
     void spinBoxPrefixSuffixSizingContract();
     void nullOptionGeometryContracts();
     void nullWidgetComplexPaintContracts();
@@ -74,6 +87,48 @@ private slots:
     void largeFontControlSizing_data();
     void largeFontControlSizing();
 };
+
+void WinUI3DensityApiTest::comboMetricsCacheTracksModelChanges()
+{
+    WinUI3::Style style;
+    CountingComboModel model;
+    for (int i = 0; i < 1000; ++i)
+        model.appendRow(new QStandardItem(QStringLiteral("Item")));
+    QComboBox combo;
+    combo.setModel(&model);
+    combo.setStyle(&style);
+    QStyleOptionComboBox option;
+    option.initFrom(&combo);
+    const auto measure = [&] {
+        return style.sizeFromContents(QStyle::CT_ComboBox, &option, QSize(100, 25), &combo);
+    };
+    const QSize initial = measure();
+    model.reads = 0;
+    QCOMPARE(measure(), initial);
+    QVERIFY2(model.reads < 20, "cached measurement still scanned the model");
+    model.setData(model.index(0, 0), QString(100, QLatin1Char('W')));
+    QVERIFY(measure().width() > initial.width());
+    model.removeRow(0);
+    QCOMPARE(measure(), initial);
+    model.appendRow(new QStandardItem(QString(80, QLatin1Char('M'))));
+    QVERIFY(measure().width() > initial.width());
+    model.clear();
+    model.appendRow(new QStandardItem(QStringLiteral("Item")));
+    QCOMPARE(measure(), initial);
+    CountingComboModel replacement;
+    replacement.appendRow(new QStandardItem(QString(90, QLatin1Char('W'))));
+    combo.setModel(&replacement);
+    QVERIFY(measure().width() > initial.width());
+    combo.setModel(&model);
+    QCOMPARE(measure(), initial);
+    auto *parent = new QStandardItem(QStringLiteral("Parent"));
+    parent->appendRow(new QStandardItem(QString(70, QLatin1Char('W'))));
+    model.appendRow(parent);
+    combo.setRootModelIndex(parent->index());
+    QVERIFY(measure().width() > initial.width());
+    combo.setRootModelIndex({});
+    QCOMPARE(measure(), initial);
+}
 
 void WinUI3DensityApiTest::publicPropertyAndConstructors()
 {
