@@ -106,8 +106,8 @@ private slots:
     void comboPopupAssociationLifecycle();
 
     void comboChevronMotion();
-    void destroyedPressedComboDoesNotAffectReplacement();
     void comboChevronGeometry();
+    void destroyedPressedComboDoesNotAffectReplacement();
     void comboOpenPopupKeyboardNavMovesHoverPill();
     void autoSuggestHoverPillMatchesMenuPill();
     void autoSuggestCompositedHoverRebuildsRowFrame();
