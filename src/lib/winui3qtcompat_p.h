@@ -35,6 +35,7 @@
 #include <QPointF>
 #include <QAction>
 #include <QFontDatabase>
+#include <QThread>
 #include <QStringList>
 #include <QSizeF>
 #include <QWidget>
@@ -57,6 +58,35 @@ inline QStringList fontFamilies()
 #else
     return QFontDatabase().families();
 #endif
+}
+
+// Paint paths ask for the installed families on every repaint; enumerating them
+// is not free on systems with many fonts. Cache on the GUI thread only, and
+// drop the cache when fonts are installed or removed. Off-thread callers (the
+// worker paint fallback) keep the uncached query and never touch the cache.
+inline QStringList cachedFontFamilies()
+{
+    const QCoreApplication *application = QCoreApplication::instance();
+    if (!application || QThread::currentThread() != application->thread())
+        return fontFamilies();
+    struct FamiliesCache
+    {
+        QStringList families;
+        bool initialized = false;
+        FamiliesCache()
+        {
+            if (auto *guiApplication =
+                        qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+                QObject::connect(guiApplication, &QGuiApplication::fontDatabaseChanged,
+                                 guiApplication, [this] { initialized = false; });
+        }
+    };
+    static FamiliesCache cache;
+    if (!cache.initialized) {
+        cache.families = fontFamilies();
+        cache.initialized = true;
+    }
+    return cache.families;
 }
 
 // QPixmap::deviceIndependentSize() was added in Qt 6; on Qt 5 divide by the

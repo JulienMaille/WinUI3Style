@@ -974,7 +974,7 @@ bool segoeIconFontAvailable()
     const int forced = forcedSegoeFontAvailability.load(std::memory_order_relaxed);
     if (forced >= 0)
         return forced != 0;
-    const QStringList families = Private::fontFamilies();
+    const QStringList families = Private::cachedFontFamilies();
     return families.contains(QStringLiteral("Segoe Fluent Icons"))
             || families.contains(QStringLiteral("Segoe MDL2 Assets"));
 }

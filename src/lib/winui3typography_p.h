@@ -33,7 +33,7 @@ inline QString winuiVariableFontFamily()
     // Hosts without it (older Windows / CI images) keep the application font
     // untouched: a substitution would change their approved rasters and would
     // not reproduce the pinned WinUI outlines anyway.
-    const QStringList families = fontFamilies();
+    const QStringList families = cachedFontFamilies();
     if (families.contains(QLatin1String(VariableFontFamily)))
         return QLatin1String(VariableFontFamily);
     return QString();

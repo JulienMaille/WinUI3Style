@@ -14,6 +14,7 @@ set(_winui3style_split_tests
     winui3style_menusurface_tests tst_winui3menusurface.cpp
     winui3style_editors_tests tst_winui3editors.cpp
     winui3style_combobox_tests tst_winui3combobox.cpp
+    winui3style_comboboxlifetime_tests tst_winui3comboboxlifetime.cpp
     winui3style_editablecombo_tests tst_winui3editablecombo.cpp
     winui3style_surfaces_tests tst_winui3surfaces.cpp
     winui3style_progress_tests tst_winui3progress.cpp
@@ -558,6 +559,7 @@ set(_winui3style_linked_test_targets
         winui3style_menus_tests
         winui3style_editors_tests
         winui3style_combobox_tests
+        winui3style_comboboxlifetime_tests
         winui3style_editablecombo_tests
         winui3style_surfaces_tests
         winui3style_dialogs_tests
@@ -642,6 +644,7 @@ foreach(_split_target IN ITEMS
         winui3style_menus_tests
         winui3style_editors_tests
         winui3style_combobox_tests
+        winui3style_comboboxlifetime_tests
         winui3style_editablecombo_tests
         winui3style_surfaces_tests
         winui3style_dialogs_tests
