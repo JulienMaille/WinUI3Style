@@ -132,6 +132,13 @@ fallback; a lookalike is not a pairing (e.g. folder E8B7/open E838; Cancel E711
 `SP_CustomBase` sentinel stays unmapped. Evidence:
 `galleryIconsPageListsEveryStandardPixmap`, `trailingGlyphsRenderInk`,
 `mappedStandardPixmaps`.
+## NavigationView on Mica Alt (2026-12-19)
+
+The NavigationView mapping is unchanged. With both native backdrops granted,
+the Gallery-hosted Mica list had Base alpha 0 but Mica Alt retained alpha 128.
+`navigationMicaAltMatchesMicaSurface` checks the material surface contract;
+official Gallery comparison remains pending.
+
 
 ## Issue #57 — TextBox / NumberBox resting elevation border (2026-11-14)
 

@@ -133,6 +133,7 @@ private slots:
     void navigationTeardownMidAnimation();
     void navigationSelectionModelRepaint();
     void navigationBackdropToggleRevealsOneMaterial();
+    void navigationMicaAltMatchesMicaSurface();
     void navigationBackdropDisableRepaintsOpaqueAfterRestore();
     void navigationBackdropThemeRestore();
     void navigationSingleSnapshotRestoreOrder();
@@ -902,6 +903,31 @@ void WinUI3NavigationTest::navigationSelectionModelRepaint()
     const qreal expected = view.visualRect(model.index(25, 0)).top();
     QVERIFY(std::isfinite(after));
     QCOMPARE(after, expected);
+}
+
+void WinUI3NavigationTest::navigationMicaAltMatchesMicaSurface()
+{
+    QWidget window;
+    QVBoxLayout layout(&window);
+    QListWidget list;
+    list.setProperty(WinUI3::Style::NavigationViewProperty, true);
+    layout.addWidget(&list);
+    window.show();
+    window.setProperty("winuiBackdrop", QStringLiteral("mica"));
+    window.setProperty("_winui_backdrop_effective", 2);
+    list.setProperty(WinUI3::Style::NavigationViewProperty, false);
+    list.setProperty(WinUI3::Style::NavigationViewProperty, true);
+    QCOMPARE(list.palette().color(QPalette::Base).alpha(), 0);
+    window.setProperty("winuiBackdrop", QStringLiteral("mica-alt"));
+    window.setProperty("_winui_backdrop_effective", 2);
+    list.setProperty(WinUI3::Style::NavigationViewProperty, false);
+    list.setProperty(WinUI3::Style::NavigationViewProperty, true);
+    QCOMPARE(list.palette().color(QPalette::Base).alpha(), 0);
+    window.setProperty("winuiBackdrop", QStringLiteral("micaalt"));
+    window.setProperty("_winui_backdrop_effective", 2);
+    list.setProperty(WinUI3::Style::NavigationViewProperty, false);
+    list.setProperty(WinUI3::Style::NavigationViewProperty, true);
+    QCOMPARE(list.palette().color(QPalette::Base).alpha(), 0);
 }
 
 void WinUI3NavigationTest::navigationBackdropToggleRevealsOneMaterial()
