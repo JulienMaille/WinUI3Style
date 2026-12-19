@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include <winui3style/winui3backdrop.h>
 #include <winui3style/winui3icons.h>
 #include <winui3style/winui3style.h>
 
+#include "winui3backdrop_p.h"
 #include "winui3tokens_p.h"
 
 #include <QApplication>
@@ -41,6 +43,10 @@ struct Options
     int iterations = DefaultIterations;
     bool icons = true;
     QString style = QStringLiteral("winui3");
+    // Empty or "none" leaves the window opaque (the default benchmark
+    // behaviour); "mica"/"mica-alt"/"acrylic" request that backdrop on
+    // every shown top-level scene window.
+    QString backdrop;
 };
 
 double percentile(std::vector<double> values, double fraction)
@@ -152,11 +158,52 @@ QIcon benchmarkIcon(int row)
     return WinUI3::icon(glyphs[row % (sizeof(glyphs) / sizeof(glyphs[0]))]);
 }
 
-void prepare(QWidget *widget, const QSize &size)
+WinUI3::Backdrop backdropFromName(const QString &name)
 {
+    if (name == QLatin1String("mica"))
+        return WinUI3::Backdrop::Mica;
+    if (name == QLatin1String("mica-alt") || name == QLatin1String("micaalt"))
+        return WinUI3::Backdrop::MicaAlt;
+    if (name == QLatin1String("acrylic"))
+        return WinUI3::Backdrop::Acrylic;
+    return WinUI3::Backdrop::None;
+}
+
+const char *effectiveBackdropName(WinUI3::Private::BackdropSurface surface)
+{
+    switch (surface) {
+    case WinUI3::Private::BackdropSurface::Composited:
+        return "composited";
+    case WinUI3::Private::BackdropSurface::Painted:
+        return "painted";
+    case WinUI3::Private::BackdropSurface::Solid:
+        return "solid";
+    }
+    return "solid";
+}
+
+void prepare(QWidget *widget, const QSize &size, const Options &options)
+{
+    const bool backdropRequested = widget->isWindow() && options.style != QLatin1String("fusion")
+            && !options.backdrop.isEmpty() && options.backdrop != QLatin1String("none");
+    if (backdropRequested)
+        widget->setProperty(WinUI3::Style::BackdropProperty, options.backdrop);
     widget->resize(size);
     widget->show();
     QCoreApplication::processEvents();
+    if (backdropRequested
+        && WinUI3::Private::backdropEffectiveSurface(widget)
+                == WinUI3::Private::BackdropSurface::Solid) {
+        // Polish queues applyBackdrop via singleShot(0); if that has not
+        // landed yet, apply synchronously (idempotent) so the warmup
+        // frames in report() already paint in the requested mode.
+        WinUI3::applyBackdrop(widget, backdropFromName(options.backdrop));
+        QCoreApplication::processEvents();
+    }
+    if (backdropRequested)
+        qInfo().noquote() << QStringLiteral("backdrop-effective=%1")
+                                     .arg(QString::fromLatin1(effectiveBackdropName(
+                                             WinUI3::Private::backdropEffectiveSurface(widget))));
 }
 
 void benchmarkList(const Options &options)
@@ -172,7 +219,7 @@ void benchmarkList(const Options &options)
     QListView view;
     view.setModel(&model);
     view.setUniformItemSizes(true);
-    prepare(&view, QSize(720, 540));
+    prepare(&view, QSize(720, 540), options);
     report(options.icons ? QStringLiteral("list-icons") : QStringLiteral("list-no-icons"), &view,
            options.iterations, [&view](int frame) {
                view.verticalScrollBar()->setValue((frame * 37)
@@ -204,7 +251,7 @@ void benchmarkTree(const Options &options)
     view.setModel(&model);
     view.setUniformRowHeights(true);
     view.expandAll();
-    prepare(&view, QSize(720, 540));
+    prepare(&view, QSize(720, 540), options);
     report(options.icons ? QStringLiteral("tree-icons") : QStringLiteral("tree-no-icons"), &view,
            options.iterations, [&view](int frame) {
                view.verticalScrollBar()->setValue((frame * 29)
@@ -232,7 +279,7 @@ void benchmarkTable(const Options &options)
     view.setModel(&model);
     view.setAlternatingRowColors(false);
     view.horizontalHeader()->setStretchLastSection(true);
-    prepare(&view, QSize(960, 540));
+    prepare(&view, QSize(960, 540), options);
     report(options.icons ? QStringLiteral("table-icons") : QStringLiteral("table-no-icons"), &view,
            options.iterations, [&view](int frame) {
                view.verticalScrollBar()->setValue((frame * 23)
@@ -266,7 +313,7 @@ void benchmarkRichSurface(const Options &options)
     table->horizontalHeader()->setStretchLastSection(true);
     layout->addWidget(table, 1);
 
-    prepare(&surface, QSize(1100, 700));
+    prepare(&surface, QSize(1100, 700), options);
     report(options.icons ? QStringLiteral("rich-surface-icons")
                          : QStringLiteral("rich-surface-no-icons"),
            &surface, options.iterations, [table](int frame) {
@@ -300,7 +347,7 @@ void benchmarkDenseChrome(const Options &options)
                     column);
     layout->addWidget(&grid);
 
-    prepare(&window, QSize(1100, 700));
+    prepare(&window, QSize(1100, 700), options);
     report(QStringLiteral("dense-chrome"), &window, options.iterations, [&grid](int frame) {
         Q_UNUSED(frame);
         grid.update();
@@ -321,6 +368,8 @@ Options parseOptions(const QApplication &application)
             options.iterations = qMax(1, argument.mid(13).toInt());
         } else if (argument.startsWith(QStringLiteral("--qstyle="))) {
             options.style = argument.mid(9);
+        } else if (argument.startsWith(QStringLiteral("--backdrop="))) {
+            options.backdrop = argument.mid(11).toLower();
         }
     }
     return options;
@@ -345,6 +394,10 @@ int main(int argc, char **argv)
     qInfo().noquote() << QStringLiteral("style=%1")
                                  .arg(QString::fromLatin1(
                                          application.style()->metaObject()->className()));
+    qInfo().noquote() << QStringLiteral("platform=%1").arg(QGuiApplication::platformName());
+    qInfo().noquote() << QStringLiteral("backdrop=%1")
+                                 .arg(options.backdrop.isEmpty() ? QStringLiteral("none")
+                                                                 : options.backdrop);
 
     benchmarkTokens();
     benchmarkButtonPaint(options.iterations);

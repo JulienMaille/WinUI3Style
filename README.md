@@ -59,6 +59,20 @@ QT_QPA_PLATFORM=offscreen python3 tools/perf_compare.py \
   --binary build/tests/benchmarks/winui3style_render_benchmark --report-only
 ```
 
+To compare the Windows Mica backdrop against no backdrop, run the same
+comparison on a live desktop (the scenes render to a `QImage`, so the p50 is
+the client paint cost in each mode; DWM's own backdrop sampling is not on the
+client's clock):
+
+```sh
+QT_QPA_PLATFORM=windows python3 tools/perf_compare.py \
+  --binary build/tests/benchmarks/winui3style_render_benchmark --compare-backdrop
+```
+
+The mica run must report `backdrop-effective=composited`; on any other
+platform (or offscreen) it reports the opaque `painted` fallback instead, and
+the comparison refuses to present those numbers as a DWM backdrop measurement.
+
 ## Widget variants and density
 
 Variants are configured on stock widgets via dynamic properties (in C++ or Qt Designer's Property Editor):

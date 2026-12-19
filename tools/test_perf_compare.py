@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import unittest
 
-from perf_compare import evaluate, parse_ceiling_spec, parse_report, ratios
+from perf_compare import (evaluate, parse_backdrop_effective, parse_ceiling_spec,
+                          parse_platform, parse_report, ratios)
 
 
 SAMPLE_OUTPUT = """\
@@ -34,6 +35,29 @@ class ParseReportTest(unittest.TestCase):
 
     def test_ns_lines_do_not_leak_into_ms_report(self):
         self.assertNotIn("button-accent-paint", parse_report(SAMPLE_OUTPUT))
+
+
+class BackdropStateTest(unittest.TestCase):
+    def test_extracts_platform_and_composited_state(self):
+        output = ("platform=windows\n"
+                  "backdrop-effective=composited\n"
+                  "backdrop-effective=composited\n")
+        self.assertEqual(parse_platform(output), "windows")
+        self.assertEqual(parse_backdrop_effective(output), "composited")
+
+    def test_painted_fallback_state(self):
+        self.assertEqual(
+            parse_backdrop_effective("backdrop-effective=painted\n"), "painted")
+
+    def test_missing_lines_return_none(self):
+        self.assertIsNone(parse_platform(SAMPLE_OUTPUT))
+        self.assertIsNone(parse_backdrop_effective(SAMPLE_OUTPUT))
+
+    def test_inconsistent_states_raise(self):
+        output = ("backdrop-effective=composited\n"
+                  "backdrop-effective=solid\n")
+        with self.assertRaises(ValueError):
+            parse_backdrop_effective(output)
 
 
 class RatiosTest(unittest.TestCase):

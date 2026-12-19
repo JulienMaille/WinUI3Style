@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 
 SAMPLE_LINE = re.compile(r"^(?P<name>[a-z0-9-]+) p50=(?P<p50>[0-9.]+) ms p95=(?P<p95>[0-9.]+) ms samples=(?P<samples>\d+)$")
+PLATFORM_LINE = re.compile(r"^platform=(?P<name>.+)$")
+BACKDROP_EFFECTIVE_LINE = re.compile(r"^backdrop-effective=(?P<state>solid|painted|composited)$")
 
 # Scenes that stay gated. Item-view scenes depend heavily on model size and
 # delegate work; the chrome scene is the button-family paint path that the
@@ -32,6 +34,33 @@ def parse_report(output: str) -> dict[str, float]:
         if match:
             samples[match["name"]] = float(match["p50"])
     return samples
+
+
+def parse_platform(output: str) -> str | None:
+    """Extract the Qt platform plugin name from render benchmark output."""
+    platform = None
+    for line in output.splitlines():
+        match = PLATFORM_LINE.match(line.strip())
+        if match:
+            platform = match["name"]
+    return platform
+
+
+def parse_backdrop_effective(output: str) -> str | None:
+    """Extract the published backdrop surface from render benchmark output.
+
+    Every scene window prints one line; they must all agree, or the run
+    silently mixed modes. ``composited`` is a real DWM grant, ``painted``
+    is the opaque offscreen/refused fallback, ``solid`` is no backdrop.
+    """
+    states = set()
+    for line in output.splitlines():
+        match = BACKDROP_EFFECTIVE_LINE.match(line.strip())
+        if match:
+            states.add(match["state"])
+    if len(states) > 1:
+        raise ValueError(f"inconsistent backdrop-effective lines: {sorted(states)}")
+    return states.pop() if states else None
 
 
 def ratios(candidate: dict[str, float], baseline: dict[str, float]) -> dict[str, float]:
@@ -67,15 +96,20 @@ def evaluate(scene_ratios: dict[str, float], gated: tuple[str, ...],
 
 
 def run_benchmark(binary: Path, style: str, rows: int, iterations: int,
-                  env: dict[str, str]) -> dict[str, float]:
+                  env: dict[str, str], backdrop: str | None = None):
+    """Run the benchmark once; return (p50 report, platform, backdrop state)."""
+    arguments = [str(binary), f"--qstyle={style}", f"--rows={rows}",
+                 f"--iterations={iterations}"]
+    if backdrop:
+        arguments.append(f"--backdrop={backdrop}")
     completed = subprocess.run(
-        [str(binary), f"--qstyle={style}", f"--rows={rows}",
-         f"--iterations={iterations}"],
+        arguments,
         capture_output=True, text=True, check=True, env=env, timeout=900)
-    report = parse_report(completed.stdout + completed.stderr)
+    output = completed.stdout + completed.stderr
+    report = parse_report(output)
     if not report:
         raise RuntimeError(f"no 'scene p50=' lines parsed from {style} run")
-    return report
+    return report, parse_platform(output), parse_backdrop_effective(output)
 
 
 def parse_ceiling_spec(specs: list[str]) -> dict[str, float]:
@@ -104,24 +138,59 @@ def main() -> int:
                              "--ceiling rich-surface-icons=2.0")
     parser.add_argument("--report-only", action="store_true",
                         help="print the comparison without failing")
+    parser.add_argument("--compare-backdrop", action="store_true",
+                        help="compare WinUI3Style with --backdrop=mica against "
+                             "--backdrop=none instead of Fusion; report only. "
+                             "Uses the caller's QT_QPA_PLATFORM as-is: on a "
+                             "native Windows desktop the mica run must report "
+                             "backdrop-effective=composited, offscreen reports "
+                             "the painted fallback (paint-path cost only)")
     options = parser.parse_args()
 
     env = dict(os.environ)
-    env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    if not options.compare_backdrop:
+        # The Fusion comparison forces offscreen so both styles measure in
+        # the same process type; the backdrop comparison must not sabotage
+        # a native run the caller asked for.
+        env.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-    candidate = run_benchmark(options.binary, "winui3", options.rows,
-                              options.iterations, env)
-    baseline = run_benchmark(options.binary, "fusion", options.rows,
-                             options.iterations, env)
-
-    print("| Scene | WinUI3Style p50 | Fusion p50 | Ratio |")
+    if options.compare_backdrop:
+        try:
+            candidate, platform, effective = run_benchmark(
+                options.binary, "winui3", options.rows, options.iterations, env,
+                backdrop="mica")
+        except ValueError as error:
+            # Mixed backdrop-effective states across scenes: the run did not
+            # measure one mode, so its numbers must not be reported.
+            print(f"::error::{error}", file=sys.stderr)
+            return 1
+        print(f"platform={platform} backdrop-effective={effective}")
+        if platform != "offscreen" and effective != "composited":
+            print(f"::error::mica requested on platform '{platform}' but the "
+                  f"effective backdrop is '{effective}', not 'composited'; "
+                  "the numbers would not measure a DWM backdrop",
+                  file=sys.stderr)
+            return 1
+        if platform == "offscreen":
+            print("::warning::offscreen painted fallback: p50 measures the "
+                  "mica paint path only, not DWM compositing", file=sys.stderr)
+        baseline, _, _ = run_benchmark(
+            options.binary, "winui3", options.rows, options.iterations, env,
+            backdrop="none")
+        print("| Scene | Mica p50 | No backdrop p50 | Ratio |")
+    else:
+        candidate, _, _ = run_benchmark(options.binary, "winui3", options.rows,
+                                        options.iterations, env)
+        baseline, _, _ = run_benchmark(options.binary, "fusion", options.rows,
+                                       options.iterations, env)
+        print("| Scene | WinUI3Style p50 | Fusion p50 | Ratio |")
     print("|---|---:|---:|---:|")
     scene_ratios = ratios(candidate, baseline)
     for name, ratio in scene_ratios.items():
         print(f"| {name} | {candidate[name]:.3f} ms | {baseline[name]:.3f} ms"
               f" | {ratio:.2f}x |")
 
-    if options.report_only:
+    if options.report_only or options.compare_backdrop:
         return 0
     ceilings = parse_ceiling_spec(options.ceiling)
     failures = evaluate(scene_ratios, tuple(options.scenes), options.max_ratio,
