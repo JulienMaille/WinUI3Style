@@ -138,7 +138,7 @@ private:
 
     Style *m_style = nullptr;
     StyleInteractionCallbacks m_callbacks;
-    QSet<QComboBox *> m_comboPressStates;
+    QHash<QComboBox *, QMetaObject::Connection> m_comboPressStates;
     QHash<QWidget *, QPointer<QVariantAnimation>> m_settingsCardExpansions;
     QHash<QWidget *, QMetaObject::Connection> m_settingsCardDestroyConnections;
     QSet<QWidget *> m_settingsCardStateWrites;

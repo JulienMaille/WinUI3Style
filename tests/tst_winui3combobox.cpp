@@ -85,6 +85,7 @@
 
 #include <cmath>
 #include <limits>
+#include <new>
 
 #include "winui3testhelpers.h"
 
@@ -106,6 +107,7 @@ private slots:
     void comboChevronMotion();
     void quickComboReleaseKeepsHoverAnimation();
     void comboChevronGeometry();
+    void destroyedPressedComboDoesNotAffectReplacement();
     void comboOpenPopupKeyboardNavMovesHoverPill();
     void autoSuggestHoverPillMatchesMenuPill();
     void autoSuggestCompositedHoverRebuildsRowFrame();
@@ -711,6 +713,24 @@ void WinUI3ComboBoxTest::comboChevronMotion()
     QTRY_VERIFY(frameReal(&combo, "_winui_combo_chevron_progress") < -0.05);
     QTRY_VERIFY(qAbs(frameReal(&combo, "_winui_combo_chevron_progress")) < 0.01);
     combo.hidePopup();
+}
+
+void WinUI3ComboBoxTest::destroyedPressedComboDoesNotAffectReplacement()
+{
+    alignas(QComboBox) unsigned char storage[sizeof(QComboBox)];
+    auto *first = new (storage) QComboBox;
+    first->addItems({ QStringLiteral("One"), QStringLiteral("Two") });
+    first->show();
+    QTest::mousePress(first, Qt::LeftButton, Qt::NoModifier, first->rect().center());
+    first->~QComboBox();
+    auto *replacement = new (storage) QComboBox;
+    replacement->addItems({ QStringLiteral("One"), QStringLiteral("Two") });
+    replacement->show();
+    QTest::mouseRelease(replacement, Qt::LeftButton, Qt::NoModifier, replacement->rect().center());
+    const bool popupVisible = replacement->view()->window()->isVisible();
+    replacement->hidePopup();
+    replacement->~QComboBox();
+    QVERIFY(!popupVisible);
 }
 
 void WinUI3ComboBoxTest::comboChevronGeometry()

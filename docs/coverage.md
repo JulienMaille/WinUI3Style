@@ -145,6 +145,13 @@ UI Variable Text` lacks Semibold (DemiBold→Bold, 14 px optical size). Fix:
 generic `Segoe UI Variable` @600, `opsz` pinned on Qt ≥6.7; fallback `Segoe UI`
 where the variable font is absent. Evidence: `winuiTypographyFontContract`.
 Status: fixed; full side-by-side outstanding, rows stay partial.
+## ComboBox pressed-instance cleanup (#315)
+
+The existing ComboBox mapping is unchanged. Destroying a pressed ComboBox must
+not leave press state that affects a replacement at the same address;
+`destroyedPressedComboDoesNotAffectReplacement` covers this lifecycle. Live
+comparison remains pending.
+
 
 ## Issue #69 — standard pixmap icon audit surface (2026-11-15)
 
