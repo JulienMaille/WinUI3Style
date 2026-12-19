@@ -707,8 +707,7 @@ void WinUI3ComboBoxTest::destroyedPressedComboDoesNotAffectReplacement()
     auto *replacement = new (storage) QComboBox;
     replacement->addItems({ QStringLiteral("One"), QStringLiteral("Two") });
     replacement->show();
-    QTest::mouseRelease(replacement, Qt::LeftButton, Qt::NoModifier,
-                        replacement->rect().center());
+    QTest::mouseRelease(replacement, Qt::LeftButton, Qt::NoModifier, replacement->rect().center());
     const bool popupVisible = replacement->view()->window()->isVisible();
     replacement->hidePopup();
     replacement->~QComboBox();

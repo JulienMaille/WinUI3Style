@@ -677,11 +677,11 @@ bool StyleInteractionController::handleMousePress(QWidget *widget, QEvent *event
             if (!m_comboPressStates.contains(combo)) {
                 const std::weak_ptr<bool> alive = m_alive;
                 m_comboPressStates.insert(
-                        combo, QObject::connect(combo, &QObject::destroyed, m_style,
-                                                [this, combo, alive] {
-                                                    if (!alive.expired())
-                                                        m_comboPressStates.remove(combo);
-                                                }));
+                        combo,
+                        QObject::connect(combo, &QObject::destroyed, m_style, [this, combo, alive] {
+                            if (!alive.expired())
+                                m_comboPressStates.remove(combo);
+                        }));
             }
             // Wayland only grabs popups (every other call just warns "This
             // plugin supports grabbing the mouse only for popup windows").
