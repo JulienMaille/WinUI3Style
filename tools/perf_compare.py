@@ -155,9 +155,15 @@ def main() -> int:
         env.setdefault("QT_QPA_PLATFORM", "offscreen")
 
     if options.compare_backdrop:
-        candidate, platform, effective = run_benchmark(
-            options.binary, "winui3", options.rows, options.iterations, env,
-            backdrop="mica")
+        try:
+            candidate, platform, effective = run_benchmark(
+                options.binary, "winui3", options.rows, options.iterations, env,
+                backdrop="mica")
+        except ValueError as error:
+            # Mixed backdrop-effective states across scenes: the run did not
+            # measure one mode, so its numbers must not be reported.
+            print(f"::error::{error}", file=sys.stderr)
+            return 1
         print(f"platform={platform} backdrop-effective={effective}")
         if platform != "offscreen" and effective != "composited":
             print(f"::error::mica requested on platform '{platform}' but the "
