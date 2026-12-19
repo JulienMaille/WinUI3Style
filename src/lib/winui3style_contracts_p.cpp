@@ -167,16 +167,16 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
         // hits: appended rows extend it, anything already measured invalidates.
         struct ComboMetricsEntry
         {
+            QPersistentModelIndex root;
+            quint64 fontKey = 0;
             QPointer<const QComboBox> combo;
             QPointer<const QAbstractItemModel> model;
-            QPersistentModelIndex root;
+            QList<QMetaObject::Connection> connections;
             int column = -1;
-            quint64 fontKey = 0;
             int scannedRows = 0;
             int longest = 0;
             bool anyIcon = false;
             bool valid = false;
-            QList<QMetaObject::Connection> connections;
             ~ComboMetricsEntry()
             {
                 for (const auto &connection : connections)
