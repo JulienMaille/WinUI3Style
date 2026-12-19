@@ -387,3 +387,10 @@ promote from a green test alone.
 
 Qt tab labels keep mnemonic semantics on TabView (#222): `&Reports` shows
 “Reports”, `&&` a literal ampersand.
+
+## Backdrop polish request ordering (2026-12-19)
+
+The existing Mica mapping is unchanged. A Gallery-hosted native window whose
+backdrop changed from Mica to none before queued polish work ran restored the
+stale Mica request. `queuedPolishBackdropRespectsLatestRequest` covers the
+ordering; compositor and official Gallery comparison remain pending.

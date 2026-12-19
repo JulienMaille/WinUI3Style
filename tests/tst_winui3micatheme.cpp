@@ -31,6 +31,7 @@ private slots:
     void cleanup();
     void themeSwitchThenDisableRestoresCurrentTheme();
     void scrollBarRebasesAcrossGrantedMaterialReapply();
+    void queuedPolishBackdropRespectsLatestRequest();
     void windowBackgroundEraseIsRectangularAndClipped_data();
     void windowBackgroundEraseIsRectangularAndClipped();
 };
@@ -61,6 +62,23 @@ void WinUI3MicaThemeTest::cleanup()
     if (QWidget *focus = qApp->focusWidget())
         focus->clearFocus();
     qApp->processEvents();
+}
+
+void WinUI3MicaThemeTest::queuedPolishBackdropRespectsLatestRequest()
+{
+#ifndef Q_OS_WIN
+    QSKIP("Native backdrop requests are supported on Windows only");
+#else
+    QWidget window;
+    window.setProperty(WinUI3::Style::BackdropProperty, QStringLiteral("mica"));
+    window.ensurePolished();
+    window.setProperty(WinUI3::Style::BackdropProperty, QStringLiteral("none"));
+    window.show();
+    QCoreApplication::processEvents();
+    QCOMPARE(window.property(WinUI3::Style::BackdropProperty).toString(), QStringLiteral("none"));
+    QVERIFY(!window.property("_winui_backdrop").isValid()
+            || window.property("_winui_backdrop").toInt() == int(WinUI3::Backdrop::None));
+#endif
 }
 
 void WinUI3MicaThemeTest::windowBackgroundEraseIsRectangularAndClipped_data()

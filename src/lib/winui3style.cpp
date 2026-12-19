@@ -2521,7 +2521,7 @@ void Style::polish(QWidget *widget)
         if (backdrop.isValid()) {
             QPointer<QWidget> guarded(widget);
             QTimer::singleShot(0, widget, [guarded, backdrop] {
-                if (guarded)
+                if (guarded && guarded->property(Style::BackdropProperty) == backdrop)
                     applyBackdrop(guarded, backdropFromProperty(backdrop));
             });
         }
