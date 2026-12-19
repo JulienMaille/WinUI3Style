@@ -131,8 +131,8 @@ FramePropertyRegistry::ObjectState *FramePropertyRegistry::ensureObject(QObject 
     // on the GUI thread. removeObject() below re-checks the thread as
     // defense in depth, so a worker-thread destroyed() can never mutate
     // the shared hashes directly.
-    state.destroyedConnection =
-            QObject::connect(object, &QObject::destroyed, [this, generation](QObject *destroyedObject) {
+    state.destroyedConnection = QObject::connect(
+            object, &QObject::destroyed, [this, generation](QObject *destroyedObject) {
                 // isGuiThread() (not checkGuiThread()): off-thread delivery
                 // is an expected branch here, and the asserting variant
                 // would abort debug builds before the queued cleanup below.

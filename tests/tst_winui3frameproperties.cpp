@@ -189,8 +189,8 @@ void FramePropertyRegistryTest::reusedAddressSurvivesDeferredCleanup()
     old->moveToThread(&worker);
     auto &registry = FramePropertyRegistry::instance();
     registry.set(old, "old", 1);
-    const bool invoked = QMetaObject::invokeMethod(old, [old] { old->~QObject(); },
-                                                   Qt::BlockingQueuedConnection);
+    const bool invoked = QMetaObject::invokeMethod(
+            old, [old] { old->~QObject(); }, Qt::BlockingQueuedConnection);
     auto *replacement = new (storage) QObject;
     const bool inheritedOld = registry.value(replacement, "old").isValid();
     registry.set(replacement, "new", 2);
