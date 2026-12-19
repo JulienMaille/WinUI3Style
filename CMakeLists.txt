@@ -187,6 +187,13 @@ if(WINUI3STYLE_BUILD_DEMO AND WINUI_ENABLE_TESTS)
         set_tests_properties(winui3style_package_preflight_contract PROPERTIES
             LABELS "distribution;contract"
         )
+    elseif(UNIX AND NOT APPLE)
+        find_program(WINUI3STYLE_BASH NAMES bash REQUIRED)
+        add_test(NAME winui3style_linux_package_preflight_contract
+            COMMAND ${WINUI3STYLE_BASH}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_package_linux_preflight.sh)
+        set_tests_properties(winui3style_linux_package_preflight_contract PROPERTIES
+            LABELS "distribution;contract")
     endif()
     # The approved baseline in tests/baselines/gallery is the Windows raster:
     # Segoe UI, Fluent glyphs, and the offscreen Windows platform plugin.
