@@ -2581,6 +2581,9 @@ void Style::polish(QWidget *widget)
     polishMenuMargins(widget);
 
     polishContentDialog(widget);
+    if (qobject_cast<QTableView *>(widget) || qobject_cast<QCalendarWidget *>(widget)
+        || (qobject_cast<QLineEdit *>(widget) && qobject_cast<const QTableView *>(itemView(widget))))
+        widget->setProperty(implicitPaletteSnapshotProperty, QVariant::fromValue(widget->palette()));
     if (!widget->testAttribute(Qt::WA_SetPalette) && widget->property(ownedPaletteProperty).toBool()
         && widget->window()->windowType() != Qt::Popup && !qobject_cast<QWizard *>(widget->window())
         && !insideCalendarWidget(widget) && !widget->property(BackdropProperty).isValid())
@@ -2633,7 +2636,10 @@ void Style::polishTableViewSelectionPalette(QWidget *widget)
         d->tableConnections.insert(
                 table,
                 connect(this, &Style::themeChanged, table,
-                        [applyTableSelectionPalette](ThemeMode) { applyTableSelectionPalette(); }));
+                        [table, applyTableSelectionPalette](ThemeMode) {
+                            if (table->property(ownedPaletteProperty).toBool())
+                                applyTableSelectionPalette();
+                        }));
     }
 }
 
@@ -2960,8 +2966,9 @@ void Style::polishCalendarWidget(QWidget *widget)
         applyCalendarSelectionPalette();
         d->tableConnections.insert(widget,
                                    connect(this, &Style::themeChanged, widget,
-                                           [applyCalendarSelectionPalette](ThemeMode) {
-                                               applyCalendarSelectionPalette();
+                                           [calendarGrid, applyCalendarSelectionPalette](ThemeMode) {
+                                               if (calendarGrid->property(ownedPaletteProperty).toBool())
+                                                   applyCalendarSelectionPalette();
                                            }));
     }
 

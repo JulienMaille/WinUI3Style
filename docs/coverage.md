@@ -7,6 +7,14 @@ fidelity. Values live in `src/lib/winui3tokens_p.h` and
 `docs/winui-2.4/observations.md`; this ledger keeps only mapping, status,
 pinned source, token names and test names.
 
+## Table palette ownership on theme change (2026-12-19)
+
+The existing item-view and calendar mappings are unchanged. Gallery-hosted
+tables, table editors and calendars lost palettes assigned after polish on
+Light → Dark; `tablePaletteOverrideSurvivesTheme` checks their
+application-owned Highlight and Base roles. Item-view and calendar coverage
+remains partial pending broader palette and live comparison checks.
+
 ## Designer tree editor double-draw (2026-12-13)
 
 Mapping unchanged (item-view rows); defect fix in `CE_ItemViewItem`, not a new
