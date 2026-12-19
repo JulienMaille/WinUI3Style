@@ -110,8 +110,10 @@ void WinUI3DensityApiTest::comboMetricsCacheTracksModelChanges()
     QVERIFY(measure().width() > initial.width());
     model.removeRow(0);
     QCOMPARE(measure(), initial);
+    model.reads = 0;
     model.appendRow(new QStandardItem(QString(80, QLatin1Char('M'))));
     QVERIFY(measure().width() > initial.width());
+    QVERIFY2(model.reads < 20, "appending a row rescanned the model");
     model.clear();
     model.appendRow(new QStandardItem(QStringLiteral("Item")));
     QCOMPARE(measure(), initial);
