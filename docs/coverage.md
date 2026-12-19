@@ -7,6 +7,13 @@ fidelity. Values live in `src/lib/winui3tokens_p.h` and
 `docs/winui-2.4/observations.md`; this ledger keeps only mapping, status,
 pinned source, token names and test names.
 
+## ComboBox pressed-instance cleanup (#315)
+
+The existing ComboBox mapping is unchanged. Destroying a pressed ComboBox must
+not leave press state that affects a replacement at the same address;
+`destroyedPressedComboDoesNotAffectReplacement` covers this lifecycle. Live
+comparison remains pending.
+
 ## Designer tree editor double-draw (2026-12-13)
 
 Mapping unchanged (item-view rows); defect fix in `CE_ItemViewItem`, not a new

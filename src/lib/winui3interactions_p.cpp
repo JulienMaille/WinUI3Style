@@ -413,8 +413,10 @@ void StyleInteractionController::stopSettingsCardAnimation(QWidget *card)
 
 void StyleInteractionController::cancelComboPress(QComboBox *combo, bool releaseMouse)
 {
-    if (!m_comboPressStates.remove(combo))
+    const auto connection = m_comboPressStates.take(combo);
+    if (!connection)
         return;
+    QObject::disconnect(connection);
     if (releaseMouse)
         combo->releaseMouse();
     m_callbacks.animate(combo, pressProperty, 0.0,
@@ -672,7 +674,15 @@ bool StyleInteractionController::handleMousePress(QWidget *widget, QEvent *event
             // important when the pointer leaves the combo: Qt will then
             // still deliver the release here and we can correctly cancel
             // instead of opening a popup at an unrelated target.
-            m_comboPressStates.insert(combo);
+            if (!m_comboPressStates.contains(combo)) {
+                const std::weak_ptr<bool> alive = m_alive;
+                m_comboPressStates.insert(
+                        combo, QObject::connect(combo, &QObject::destroyed, m_style,
+                                                [this, combo, alive] {
+                                                    if (!alive.expired())
+                                                        m_comboPressStates.remove(combo);
+                                                }));
+            }
             // Wayland only grabs popups (every other call just warns "This
             // plugin supports grabbing the mouse only for popup windows").
             // Its compositor-side implicit pointer grab already routes the
@@ -805,6 +815,7 @@ bool StyleInteractionController::handleMouseRelease(QWidget *widget, QEvent *eve
         if (pending != m_comboPressStates.end()
             && static_cast<const QMouseEvent *>(event)->button() == Qt::LeftButton) {
             const QPoint position = mousePositionPoint(static_cast<const QMouseEvent *>(event));
+            QObject::disconnect(pending.value());
             m_comboPressStates.erase(pending);
             combo->releaseMouse();
             const bool activate = combo->rect().contains(position);
@@ -1137,7 +1148,8 @@ bool StyleInteractionController::handleEnabledChange(QWidget *widget)
             framePropertyRegistry().set(combo, editableComboArrowHoverProperty, false);
             framePropertyRegistry().set(combo, editableComboEditorPressPendingProperty, false);
         }
-        if (m_comboPressStates.remove(combo)) {
+        if (const auto connection = m_comboPressStates.take(combo)) {
+            QObject::disconnect(connection);
             combo->releaseMouse();
             m_callbacks.releaseComboChevron(combo);
         }

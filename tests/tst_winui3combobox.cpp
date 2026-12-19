@@ -85,6 +85,7 @@
 
 #include <cmath>
 #include <limits>
+#include <new>
 
 #include "winui3testhelpers.h"
 
@@ -103,6 +104,7 @@ private slots:
     void comboPopupSelectedItemKeepsIcon();
     void comboReleaseActivationAndMarkerMotion();
     void comboPopupAssociationLifecycle();
+    void destroyedPressedComboDoesNotAffectReplacement();
     void comboChevronMotion();
     void comboChevronGeometry();
     void comboOpenPopupKeyboardNavMovesHoverPill();
@@ -672,6 +674,25 @@ void WinUI3ComboBoxTest::comboPopupAssociationLifecycle()
     QPointer<QComboBox> guardedCombo(combo);
     delete combo;
     QVERIFY(guardedCombo.isNull());
+}
+
+void WinUI3ComboBoxTest::destroyedPressedComboDoesNotAffectReplacement()
+{
+    alignas(QComboBox) unsigned char storage[sizeof(QComboBox)];
+    auto *first = new (storage) QComboBox;
+    first->addItems({ QStringLiteral("One"), QStringLiteral("Two") });
+    first->show();
+    QTest::mousePress(first, Qt::LeftButton, Qt::NoModifier, first->rect().center());
+    first->~QComboBox();
+    auto *replacement = new (storage) QComboBox;
+    replacement->addItems({ QStringLiteral("One"), QStringLiteral("Two") });
+    replacement->show();
+    QTest::mouseRelease(replacement, Qt::LeftButton, Qt::NoModifier,
+                        replacement->rect().center());
+    const bool popupVisible = replacement->view()->window()->isVisible();
+    replacement->hidePopup();
+    replacement->~QComboBox();
+    QVERIFY(!popupVisible);
 }
 
 void WinUI3ComboBoxTest::comboChevronMotion()
