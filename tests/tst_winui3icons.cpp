@@ -65,7 +65,24 @@ private slots:
     void saveIconUsesVectorFallbackWithoutSegoe();
     void addedIconFallbacksHonorTint();
     void trailingGlyphsRenderInk();
+    void nonPositiveDprFallsBackToOne();
 };
+
+void WinUI3IconsTest::nonPositiveDprFallsBackToOne()
+{
+    QPixmap source(24, 24);
+    source.fill(Qt::blue);
+    for (const QIcon &icon : { WinUI3::icon(WinUI3::Icon::Check), QIcon(source) }) {
+        const QPixmap expected = WinUI3::iconPixmap(icon, QSize(24, 24), 1.0, Qt::red);
+        QVERIFY(!expected.isNull());
+        for (qreal dpr : { 0.0, -1.0 }) {
+            const QPixmap actual = WinUI3::iconPixmap(icon, QSize(24, 24), dpr, Qt::red);
+            QVERIFY(!actual.isNull());
+            QCOMPARE(actual.size(), expected.size());
+            QCOMPARE(actual.devicePixelRatio(), expected.devicePixelRatio());
+        }
+    }
+}
 
 void WinUI3IconsTest::cachedFontSurvivesInvalidate()
 {
