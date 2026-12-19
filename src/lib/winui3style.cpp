@@ -1545,9 +1545,7 @@ public:
             return;
         const qreal start = progress(widget, comboChevronProperty, 0.0);
         if (!animationsAllowed() || qFuzzyIsNull(start)) {
-            animationDriver.stop(widget);
-            framePropertyRegistry().set(widget, comboChevronProperty, 0.0);
-            widget->update();
+            animationDriver.animate(widget, comboChevronProperty, 0.0, 0, false, fluentCurve());
             return;
         }
         // AnimatedChevronDownSmallVisualSource: PressedToNormal moves from
