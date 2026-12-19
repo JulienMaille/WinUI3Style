@@ -280,6 +280,13 @@ void refreshCalendarNavigationLanes(QWidget *window, const QPalette &application
     }
 }
 
+bool isContentDialog(const QWidget *widget)
+{
+    return qobject_cast<const QDialog *>(widget)
+            && (qobject_cast<const QMessageBox *>(widget)
+                || widget->property(Style::ContentDialogProperty).toBool());
+}
+
 QPalette ownedPaletteForWidget(QWidget *widget, QWidget *window, const QPalette &applicationPalette,
                                const Private::Tokens &applicationTokens,
                                const QColor &applicationAccent)
@@ -341,7 +348,7 @@ QPalette ownedPaletteForWidget(QWidget *widget, QWidget *window, const QPalette 
             navigationWindow.setAlpha(255);
         }
         palette.setColor(QPalette::Window, navigationWindow);
-    } else if (qobject_cast<QDialog *>(widget)) {
+    } else if (isContentDialog(widget)) {
         palette.setColor(QPalette::Window, Private::popupSurfaceColor(applicationPalette));
     }
     if (insideCalendarWidget(widget)) {
@@ -466,8 +473,8 @@ void refreshOwnedPalette(QWidget *widget, QWidget *window, const QPalette &appli
             && widget->property(implicitPaletteSnapshotProperty).isValid())
             widget->setProperty(implicitPaletteSnapshotProperty,
                                 QVariant::fromValue(widget->palette()));
-        if (auto *dialog = qobject_cast<QDialog *>(widget))
-            prepareContentDialogState(dialog, darkTheme);
+        if (isContentDialog(widget))
+            prepareContentDialogState(static_cast<QDialog *>(widget), darkTheme);
     }
     repaintPaletteOwnedWidgetTree(widget);
 }
@@ -3030,9 +3037,7 @@ void Style::polishWizard(QWidget *widget)
 void Style::polishContentDialog(QWidget *widget)
 {
     auto *dialog = qobject_cast<QDialog *>(widget);
-    if (!dialog
-        || (!qobject_cast<QMessageBox *>(dialog)
-            && !dialog->property(ContentDialogProperty).toBool()))
+    if (!isContentDialog(dialog))
         return;
 
     prepareContentDialogState(dialog, d->dark());
