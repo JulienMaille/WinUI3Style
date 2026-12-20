@@ -3,6 +3,7 @@
 
 #include "../src/lib/winui3tokens_p.h"
 
+#include <QAbstractListModel>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QMetaProperty>
@@ -78,6 +79,39 @@ public:
     }
 };
 
+class CountingListModel final : public QAbstractListModel
+{
+public:
+    explicit CountingListModel(int rows) : m_rows(rows) { }
+    mutable int reads = 0;
+    int rowCount(const QModelIndex &parent = {}) const override
+    {
+        return parent.isValid() ? 0 : m_rows;
+    }
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override
+    {
+        ++reads;
+        if (role == Qt::DisplayRole)
+            return index.row() == 0 && !m_long.isEmpty() ? m_long : QStringLiteral("Item");
+        return {};
+    }
+    void setLongText(const QString &text)
+    {
+        m_long = text;
+        emit dataChanged(index(0, 0), index(0, 0));
+    }
+    void appendRow()
+    {
+        beginInsertRows({}, m_rows, m_rows);
+        ++m_rows;
+        endInsertRows();
+    }
+
+private:
+    int m_rows;
+    QString m_long;
+};
+
 class WinUI3DensityApiTest final : public QObject
 {
     Q_OBJECT
@@ -94,6 +128,7 @@ private slots:
     void navigationViewRelayoutsAtRuntime();
     void comboClosedTextContracts();
     void comboMetricsCacheTracksModelChanges();
+    void comboMetricsCacheHandlesMiddleEditsAndCap();
     void spinBoxPrefixSuffixSizingContract();
     void nullOptionGeometryContracts();
     void nullWidgetComplexPaintContracts();
@@ -154,6 +189,63 @@ void WinUI3DensityApiTest::comboMetricsCacheTracksModelChanges()
     QVERIFY(measure().width() > initial.width());
     combo.setRootModelIndex({});
     QCOMPARE(measure(), initial);
+}
+
+void WinUI3DensityApiTest::comboMetricsCacheHandlesMiddleEditsAndCap()
+{
+    WinUI3::Style style;
+    CountingComboModel model;
+    for (int i = 0; i < 1000; ++i)
+        model.appendRow(new QStandardItem(QStringLiteral("Item")));
+    QComboBox combo;
+    combo.setModel(&model);
+    combo.setStyle(&style);
+    QStyleOptionComboBox option;
+    option.initFrom(&combo);
+    const auto measure = [&] {
+        return style.sizeFromContents(QStyle::CT_ComboBox, &option, QSize(100, 25), &combo);
+    };
+    const QSize initial = measure();
+    model.insertRow(500, new QStandardItem(QString(120, QLatin1Char('W'))));
+    model.reads = 0;
+    QVERIFY(measure().width() > initial.width());
+    QVERIFY2(model.reads < 20, "inserting a middle row rescanned the model");
+    model.insertRow(10, new QStandardItem(QStringLiteral("x")));
+    model.reads = 0;
+    QVERIFY(measure().width() > initial.width());
+    QVERIFY2(model.reads < 20, "inserting before a measured row rescanned the model");
+    model.removeRow(501);
+    model.removeRow(10);
+    model.reads = 0;
+    QCOMPARE(measure(), initial);
+    QVERIFY2(model.reads < 20, "removing middle rows rescanned the model");
+
+    // Above the per-entry cap only the summary is kept: hits stay free and a
+    // model change invalidates the summary instead of retaining per-row data.
+    CountingListModel large(32769);
+    QComboBox capped;
+    capped.setModel(&large);
+    capped.setStyle(&style);
+    QStyleOptionComboBox cappedOption;
+    cappedOption.initFrom(&capped);
+    const auto measureCapped = [&] {
+        return style.sizeFromContents(QStyle::CT_ComboBox, &cappedOption, QSize(100, 25), &capped);
+    };
+    const QSize cappedInitial = measureCapped();
+    large.reads = 0;
+    QCOMPARE(measureCapped(), cappedInitial);
+    QVERIFY2(large.reads < 20, "capped summary cache still scanned the model");
+    large.appendRow();
+    large.reads = 0;
+    QCOMPARE(measureCapped(), cappedInitial);
+    QVERIFY2(large.reads < 20, "appending to a capped model rescanned it");
+    large.setLongText(QString(130, QLatin1Char('W')));
+    QVERIFY(measureCapped().width() > cappedInitial.width());
+    large.setLongText(QString());
+    QCOMPARE(measureCapped(), cappedInitial);
+    large.reads = 0;
+    QCOMPARE(measureCapped(), cappedInitial);
+    QVERIFY2(large.reads < 20, "capped summary cache did not recover after invalidation");
 }
 
 void WinUI3DensityApiTest::publicPropertyAndConstructors()
