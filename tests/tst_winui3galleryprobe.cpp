@@ -914,7 +914,14 @@ void WinUI3GalleryProbeTest::gallerySettingsExpanderAnimates()
     // The Designer composition must animate, not jump: click the Advanced
     // header in the real gallery and sample the expansion mid-flight.
     QVERIFY(!qEnvironmentVariableIsSet("WINUI3STYLE_DISABLE_ANIMATIONS"));
+    // The gallery defaults Animate motion to on even if the style was
+    // following a host session with client-area animations disabled.
+    qApp->style()->setProperty("motionEffects", false);
+    QVERIFY(!WinUI3::Style::animationsAllowed());
     GalleryWindow window;
+    QVERIFY(WinUI3::Style::animationsAllowed());
+    auto *motionCheck = window.findChild<QCheckBox *>(QStringLiteral("motionCheck"));
+    QVERIFY(motionCheck && motionCheck->isChecked());
     window.resize(1180, 780);
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));

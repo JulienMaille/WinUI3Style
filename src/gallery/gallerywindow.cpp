@@ -567,8 +567,15 @@ void GalleryWindow::configureGallery()
         // style for a Mica surface.
         setProperty("winuiBackdrop", checked ? QStringLiteral("mica") : QStringLiteral("none"));
     });
-    if (qApp->style())
+    if (qApp->style()) {
+        // The gallery is the live animation reviewer: default motion on even
+        // when the host Windows session disabled client-area animations.
+        // Capture mode keeps the deterministic WINUI3STYLE_DISABLE_ANIMATIONS
+        // gate (and the same unchecked checkbox as the approved baselines).
+        if (!qEnvironmentVariableIsSet("WINUI3STYLE_DISABLE_ANIMATIONS"))
+            qApp->style()->setProperty("motionEffects", true);
         ui->motionCheck->setChecked(qApp->style()->property("motionEffects").toBool());
+    }
     connect(ui->motionCheck, &QCheckBox::toggled, this, [](bool checked) {
         // Same plain-client convention: the motionEffects property drives the
         // style's animation gate from C++, Designer or the browser demo, where
