@@ -129,6 +129,7 @@ private slots:
     void comboClosedTextContracts();
     void comboMetricsCacheTracksModelChanges();
     void comboMetricsCacheHandlesMiddleEditsAndCap();
+    void comboMetricsCacheSurvivesComboDestroyedDuringInsert();
     void spinBoxPrefixSuffixSizingContract();
     void nullOptionGeometryContracts();
     void nullWidgetComplexPaintContracts();
@@ -246,6 +247,41 @@ void WinUI3DensityApiTest::comboMetricsCacheHandlesMiddleEditsAndCap()
     large.reads = 0;
     QCOMPARE(measureCapped(), cappedInitial);
     QVERIFY2(large.reads < 20, "capped summary cache did not recover after invalidation");
+}
+
+void WinUI3DensityApiTest::comboMetricsCacheSurvivesComboDestroyedDuringInsert()
+{
+    WinUI3::Style style;
+    CountingComboModel model;
+    for (int i = 0; i < 100; ++i)
+        model.appendRow(new QStandardItem(QStringLiteral("Item")));
+    auto *combo = new QComboBox;
+    combo->setModel(&model);
+    combo->setStyle(&style);
+    QStyleOptionComboBox option;
+    option.initFrom(combo);
+    style.sizeFromContents(QStyle::CT_ComboBox, &option, QSize(100, 25), combo);
+    bool once = true;
+    QObject::connect(&model, &QAbstractItemModel::rowsAboutToBeInserted, &model,
+                     [combo, &once](const QModelIndex &, int, int) {
+                         if (once) {
+                             once = false;
+                             delete combo;
+                         }
+                     });
+    model.insertRow(50, new QStandardItem(QString(120, QLatin1Char('W'))));
+
+    QComboBox next;
+    next.setModel(&model);
+    next.setStyle(&style);
+    QStyleOptionComboBox nextOption;
+    nextOption.initFrom(&next);
+    const QSize scanned =
+            style.sizeFromContents(QStyle::CT_ComboBox, &nextOption, QSize(100, 25), &next);
+    model.reads = 0;
+    QCOMPARE(style.sizeFromContents(QStyle::CT_ComboBox, &nextOption, QSize(100, 25), &next),
+             scanned);
+    QVERIFY2(model.reads < 20, "destroying a ComboBox mid-insert disabled the cache");
 }
 
 void WinUI3DensityApiTest::publicPropertyAndConstructors()

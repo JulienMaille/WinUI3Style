@@ -368,7 +368,7 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
                                  invalidate),
                 QObject::connect(model, &QAbstractItemModel::layoutChanged, combo, invalidate),
                 QObject::connect(
-                        model, &QAbstractItemModel::rowsAboutToBeInserted, combo,
+                        model, &QAbstractItemModel::rowsAboutToBeInserted, model,
                         [&entry](const QModelIndex &parent, int first, int last) {
                             ++structuralDepth;
                             if (!entry.valid)
@@ -397,9 +397,9 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
                                 entry.valid = false;
                             }
                         }),
-                QObject::connect(model, &QAbstractItemModel::rowsInserted, combo,
+                QObject::connect(model, &QAbstractItemModel::rowsInserted, model,
                                  [](const QModelIndex &, int, int) { --structuralDepth; }),
-                QObject::connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, combo,
+                QObject::connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, model,
                                  [&entry](const QModelIndex &parent, int first, int last) {
                                      ++structuralDepth;
                                      if (!entry.valid)
@@ -421,7 +421,7 @@ static QSize comboBoxSize(const QStyleOption *option, QSize size, const QWidget 
                                      entry.scannedRows -= end - first + 1;
                                      entry.longestDirty = true;
                                  }),
-                QObject::connect(model, &QAbstractItemModel::rowsRemoved, combo,
+                QObject::connect(model, &QAbstractItemModel::rowsRemoved, model,
                                  [](const QModelIndex &, int, int) { --structuralDepth; }),
                 QObject::connect(model, &QAbstractItemModel::rowsAboutToBeMoved, combo, invalidate),
                 QObject::connect(model, &QAbstractItemModel::rowsMoved, combo, invalidate),
