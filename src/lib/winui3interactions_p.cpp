@@ -1474,6 +1474,10 @@ bool StyleInteractionController::eventFilter(QObject *watched, QEvent *event)
     case QEvent::Leave:
         return handleLeave(widget);
     case QEvent::MouseButtonPress:
+    // A rapid second click arrives as MouseButtonDblClick (QAbstractButton
+    // still treats it as a press). Drive the same press animation instead of
+    // leaving the second click without visual feedback.
+    case QEvent::MouseButtonDblClick:
         return handleMousePress(widget, event);
     case QEvent::MouseMove:
         return handleMouseMove(widget, event);

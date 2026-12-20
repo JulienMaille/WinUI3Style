@@ -379,10 +379,9 @@ static bool drawIndicatorPrimitive(const Style *, QStyle::PrimitiveElement eleme
     const bool hovered = enabled && (option->state & QStyle::State_MouseOver);
     const bool checked = option->state & (QStyle::State_On | QStyle::State_NoChange);
     const qreal checkAmount = progress(widget, checkProperty, checked ? 1.0 : 0.0);
-    // WinUI changes the rectangle's fill and stroke with discrete
-    // keyframes at state entry. Only AnimatedAcceptVisualSource is
-    // progressive; fading the accent surface made the whole control feel
-    // slower even with the correct 167 ms glyph duration.
+    // WinUI's template sets the indicator brushes with discrete keyframes at
+    // state entry and animates only the glyph/dot size. Mixing the brushes by
+    // the hover/press progress made the whole control feel slower than WinUI.
     const qreal stateAmount = checked ? 1.0 : 0.0;
     // WinUI's template owns a 20 x 20 logical indicator. Do not shrink
     // that layout slot before painting it: the one-pixel border is part
@@ -391,19 +390,29 @@ static bool drawIndicatorPrimitive(const Style *, QStyle::PrimitiveElement eleme
     const qreal indicatorHover = progress(widget, hoverProperty, hovered ? 1.0 : 0.0);
     const qreal indicatorPress =
             progress(widget, pressProperty, option->state & QStyle::State_Sunken ? 1.0 : 0.0);
-    QColor fill = mix(t.layer, t.accentFill, stateAmount);
-    QColor stroke = mix(t.strokeStrong, t.accentFill, stateAmount);
+    const bool pressed = enabled && (option->state & QStyle::State_Sunken);
+    QColor fill;
+    QColor stroke;
     if (!enabled) {
         fill = mix(t.controlDisabled, t.accentFillDisabled, stateAmount);
         stroke = mix(t.textDisabled, t.accentFillDisabled, stateAmount);
+    } else if (checked) {
+        // CheckedNormal/PointerOver/Pressed map stroke and fill to the same
+        // AccentFillColorDefault/Secondary/Tertiary brush.
+        const QColor accent = pressed ? t.accentFillPressed
+                : hovered             ? t.accentFillHover
+                                      : t.accentFill;
+        fill = accent;
+        stroke = accent;
+    } else if (pressed) {
+        fill = t.controlPressed;
+        stroke = t.textDisabled;
+    } else if (hovered) {
+        fill = mix(t.layer, t.textPrimary, 0.05);
+        stroke = t.strokeStrong;
     } else {
-        const QColor hoverFill =
-                mix(mix(t.layer, t.textPrimary, 0.05), t.accentFillHover, stateAmount);
-        const QColor pressedFill = mix(t.controlPressed, t.accentFillPressed, stateAmount);
-        fill = mix(fill, hoverFill, indicatorHover);
-        fill = mix(fill, pressedFill, indicatorPress);
-        if (!checked)
-            stroke = mix(stroke, t.textDisabled, indicatorPress);
+        fill = t.layer;
+        stroke = t.strokeStrong;
     }
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);

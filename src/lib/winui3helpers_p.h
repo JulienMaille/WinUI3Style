@@ -32,7 +32,6 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
-#include <QRadioButton>
 #include <QRect>
 #include <QString>
 #include <QTabWidget>
@@ -153,15 +152,13 @@ inline bool textBoxHelperButton(const QWidget *widget)
             && qobject_cast<const QLineEdit *>(widget->parentWidget());
 }
 // Whether a button-like surface pulses on press (all of them except the
-// discrete TextBox helper button).
+// discrete TextBox helper button). RadioButton is not a pulse: WinUI animates
+// its checked dot over the 250 ms normal duration in both directions.
 inline bool buttonPressPulse(const QWidget *widget)
 {
     return !textBoxHelperButton(widget)
             && (qobject_cast<const QPushButton *>(widget)
-                || qobject_cast<const QToolButton *>(widget)
-                // A 250 ms RadioButton state transition can otherwise be
-                // reversed before producing a painted frame during rapid clicks.
-                || qobject_cast<const QRadioButton *>(widget));
+                || qobject_cast<const QToolButton *>(widget));
 }
 
 // Stock SettingsExpander composition (no compiled widget): the card is a

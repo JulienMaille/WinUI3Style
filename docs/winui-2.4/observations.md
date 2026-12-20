@@ -102,7 +102,12 @@ CheckBox uses WinUI's `AnimatedAcceptVisualSource`; the Qt implementation
 reveals the two-segment accept path over the 167 ms fast duration. RadioButton
 does not animate its checked-state opacity in Microsoft's template. It does
 animate its checked dot from 12 px at rest to 14 px on pointer-over and 10 px
-while pressed, both with the 250 ms normal duration.
+while pressed, both with the 250 ms normal duration. Its PointerOver and Pressed
+ring brushes use discrete keyframes at KeyTime 0, and a reversal starts from the
+current dot size instead of snapping or finishing the previous transition.
+A rapid second click inside the system double-click interval arrives in Qt as
+`MouseButtonDblClick` (not `MouseButtonPress`) and must start the same press
+transition instead of being dropped without visual feedback.
 
 Slider uses a 4 px rounded track with 14 px pre/post content margins and an
 18 px Qt hit-layout thumb. The template paints a separate outer thumb surface

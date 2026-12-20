@@ -116,6 +116,10 @@ private slots:
     void checkboxDisabledStopsAnimation();
     void radioStateMotion();
     void radioRapidClickResponsiveness();
+    void radioPressShrinkUsesNormalDuration();
+    void radioFastClickInterruptsPressAnimation();
+    void radioDoubleClickPressesAgain();
+    void radioStateColorsAreDiscrete();
     void radioDotDpiGeometry();
     void checkboxAndRadioUncheckMotion();
 };
@@ -786,8 +790,9 @@ void WinUI3TogglesTest::radioRapidClickResponsiveness()
     for (int click = 0; click < 8; ++click) {
         QRadioButton *target = (click % 2 == 0) ? two : one;
         QTest::mousePress(target, Qt::LeftButton, Qt::NoModifier, target->rect().center());
-        qApp->processEvents();
-        QCOMPARE(frameReal(target, "_winui_press_progress"), 1.0);
+        // Press starts the 250 ms WinUI transition instead of snapping to the
+        // pressed size, and every click still flips the checked state.
+        QVERIFY(frameReal(target, "_winui_press_progress") < 0.9);
         QVERIFY(target->isDown());
         QTest::mouseRelease(target, Qt::LeftButton, Qt::NoModifier, target->rect().center());
         QVERIFY(target->isChecked());
@@ -798,6 +803,157 @@ void WinUI3TogglesTest::radioRapidClickResponsiveness()
     QTest::qWait(320);
     QVERIFY(frameReal(one, "_winui_press_progress") < 0.05);
     QVERIFY(frameReal(two, "_winui_press_progress") < 0.05);
+}
+
+void WinUI3TogglesTest::radioPressShrinkUsesNormalDuration()
+{
+    // WinUI's pressed RadioButton state animates the checked dot from its
+    // rest/pointer-over size to 10 px over ControlNormalAnimationDuration
+    // (250 ms, FastOutSlowIn); release reverses the same transition from the
+    // current value instead of snapping or using the 83 ms button pulse.
+    QRadioButton radio(QStringLiteral("Animated radio"));
+    radio.setChecked(true);
+    radio.resize(radio.sizeHint());
+    radio.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&radio));
+    QEvent enter(QEvent::Enter);
+    QCoreApplication::sendEvent(&radio, &enter);
+    QTRY_VERIFY(frameReal(&radio, "_winui_hover_progress") > 0.99);
+    const QImage hovered = radio.grab().toImage();
+
+    QTest::mousePress(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    QVERIFY(frameValue(&radio, "_winui_press_progress").isValid());
+    const qreal pressStart = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(pressStart < 0.5, qPrintable(QString::number(pressStart)));
+    setAnimationTime(&radio, 55);
+    const qreal pressMid = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(pressMid > 0.05 && pressMid < 0.95, qPrintable(QString::number(pressMid)));
+    QVERIFY(radio.grab().toImage() != hovered);
+
+    QTest::mouseRelease(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    const qreal releaseStart = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(qAbs(releaseStart - pressMid) < 0.1,
+             qPrintable(QStringLiteral("%1 vs %2").arg(releaseStart).arg(pressMid)));
+    setAnimationTime(&radio, 55);
+    const qreal releaseMid = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(releaseMid < releaseStart && releaseMid > 0.0,
+             qPrintable(QStringLiteral("%1 -> %2").arg(releaseStart).arg(releaseMid)));
+    QTRY_VERIFY_WITH_TIMEOUT(frameReal(&radio, "_winui_press_progress") < 0.01, 600);
+}
+
+void WinUI3TogglesTest::radioFastClickInterruptsPressAnimation()
+{
+    QRadioButton radio(QStringLiteral("Rapid radio"));
+    radio.setChecked(true);
+    radio.resize(radio.sizeHint());
+    radio.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&radio));
+    QEvent enter(QEvent::Enter);
+    QCoreApplication::sendEvent(&radio, &enter);
+    QTRY_VERIFY(frameReal(&radio, "_winui_hover_progress") > 0.99);
+
+    QTest::mousePress(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    setAnimationTime(&radio, 55);
+    const qreal shrinking = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(shrinking > 0.05 && shrinking < 0.95, qPrintable(QString::number(shrinking)));
+
+    // Releasing mid-shrink reverses from the live value, without waiting for
+    // a timer or finishing the pressed transition first.
+    QTest::mouseRelease(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    qApp->processEvents();
+    const qreal reversed = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(qAbs(reversed - shrinking) < 0.1,
+             qPrintable(QStringLiteral("%1 vs %2").arg(reversed).arg(shrinking)));
+    setAnimationTime(&radio, 55);
+    const qreal releasing = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(releasing < reversed && releasing > 0.0,
+             qPrintable(QStringLiteral("%1 -> %2").arg(reversed).arg(releasing)));
+
+    // A fresh press during the release animation interrupts it and grows the
+    // press progress from its current value immediately.
+    QTest::mousePress(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    const qreal repressStart = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(qAbs(repressStart - releasing) < 0.1,
+             qPrintable(QStringLiteral("%1 vs %2").arg(repressStart).arg(releasing)));
+    setAnimationTime(&radio, 55);
+    const qreal repressMid = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(repressMid > repressStart,
+             qPrintable(QStringLiteral("%1 -> %2").arg(repressStart).arg(repressMid)));
+    QTest::mouseRelease(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    QTRY_VERIFY_WITH_TIMEOUT(frameReal(&radio, "_winui_press_progress") < 0.01, 600);
+}
+
+void WinUI3TogglesTest::radioDoubleClickPressesAgain()
+{
+    QRadioButton radio(QStringLiteral("Double click radio"));
+    radio.setChecked(true);
+    radio.resize(radio.sizeHint());
+    radio.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&radio));
+    QEvent enter(QEvent::Enter);
+    QCoreApplication::sendEvent(&radio, &enter);
+    QTRY_VERIFY(frameReal(&radio, "_winui_hover_progress") > 0.99);
+
+    // First click settles into its release (grow-back) animation.
+    QTest::mousePress(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    setAnimationTime(&radio, 55);
+    QTest::mouseRelease(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    setAnimationTime(&radio, 55);
+    const qreal releasing = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(releasing > 0.05 && releasing < 0.95, qPrintable(QString::number(releasing)));
+
+    // A second click inside the system double-click interval arrives as
+    // MouseButtonDblClick, not MouseButtonPress. It must interrupt the release
+    // and start the 250 ms press transition from the live value.
+    const QPoint pos = radio.rect().center();
+    QMouseEvent dbl(QEvent::MouseButtonDblClick, pos, radio.mapToGlobal(pos), Qt::LeftButton,
+                    Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&radio, &dbl);
+    QVERIFY(radio.isDown());
+    setAnimationTime(&radio, 110);
+    const qreal pressedAgain = frameReal(&radio, "_winui_press_progress");
+    QVERIFY2(pressedAgain > releasing + 0.2,
+             qPrintable(QStringLiteral("%1 -> %2").arg(releasing).arg(pressedAgain)));
+
+    QTest::mouseRelease(&radio, Qt::LeftButton, Qt::NoModifier, radio.rect().center());
+    QTRY_VERIFY_WITH_TIMEOUT(frameReal(&radio, "_winui_press_progress") < 0.01, 600);
+}
+
+void WinUI3TogglesTest::radioStateColorsAreDiscrete()
+{
+    // The pinned RadioButton_themeresources.xaml sets the ring brushes with
+    // DiscreteObjectKeyFrame at KeyTime 0. Only the dot size animates.
+    QRadioButton radio;
+    radio.resize(32, 32);
+    radio.show();
+    setFrame(&radio, "_winui_check_progress", 0.0);
+    const auto render = [&radio](bool hovered, bool pressed, qreal hoverProgress,
+                                 qreal pressProgress) {
+        setFrame(&radio, "_winui_hover_progress", hoverProgress);
+        setFrame(&radio, "_winui_press_progress", pressProgress);
+        QStyleOptionButton option;
+        option.initFrom(&radio);
+        option.rect = QRect(0, 0, 20, 20);
+        option.state = QStyle::State_Enabled;
+        if (hovered)
+            option.state |= QStyle::State_MouseOver;
+        if (pressed)
+            option.state |= QStyle::State_Sunken;
+        QImage image(20, 20, QImage::Format_ARGB32_Premultiplied);
+        image.fill(radio.palette().color(QPalette::Window));
+        QPainter painter(&image);
+        radio.style()->drawPrimitive(QStyle::PE_IndicatorRadioButton, &option, &painter, &radio);
+        return image;
+    };
+    const QImage rest = render(false, false, 0.0, 0.0);
+    const QImage hoverEarly = render(true, false, 0.25, 0.0);
+    const QImage hoverSettled = render(true, false, 1.0, 0.0);
+    QVERIFY2(hoverEarly != rest, "PointerOver must switch the ring brush on state entry");
+    QCOMPARE(hoverEarly, hoverSettled);
+    const QImage pressedEarly = render(true, true, 1.0, 0.2);
+    const QImage pressedSettled = render(true, true, 1.0, 1.0);
+    QVERIFY2(pressedEarly != hoverSettled, "Pressed must switch the ring brush on state entry");
+    QCOMPARE(pressedEarly, pressedSettled);
 }
 
 void WinUI3TogglesTest::radioDotDpiGeometry()
