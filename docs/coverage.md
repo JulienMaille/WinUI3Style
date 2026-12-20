@@ -132,9 +132,13 @@ Status: fixed locally; native replay outstanding, rows stay partial.
 The existing ComboBox sizing mapping is unchanged. A Gallery-hosted
 10,000-row model recorded 20,000 data reads on a cached measurement;
 `comboMetricsCacheTracksModelChanges` checks cache hits and model mutation.
-Appended rows extend the measurement and edited rows are remeasured alone from
-per-row records; inserting in the middle still invalidates. Popup first-open
-and live comparison remain required after sizing changes.
+Appended, middle-inserted and removed rows update the measurement from per-row
+records, and edited rows are remeasured alone; only model reads for new or
+changed rows happen. Above 32,768 rows an entry keeps just the longest text and
+icon presence, extends on appended rows, and rescans on edits or middle
+inserts. `comboMetricsCacheHandlesMiddleEditsAndCap` covers middle inserts,
+removals and the capped summary. Popup first-open and live comparison remain
+required after sizing changes.
 
 ## Density refresh with synchronous child deletion (2026-12-19)
 
